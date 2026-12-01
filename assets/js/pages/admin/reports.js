@@ -134,7 +134,7 @@ async function generateConfiguredReport() {
  * Initializes Reports view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   // Set default dates to current month
   const today = new Date();

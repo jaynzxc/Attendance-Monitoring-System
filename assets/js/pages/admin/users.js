@@ -1067,7 +1067,7 @@ function openCreateUserModal() {
  * Initializes Users view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   // Load sections for filter dropdown
   sectionsList = await sectionsApi.getSections();

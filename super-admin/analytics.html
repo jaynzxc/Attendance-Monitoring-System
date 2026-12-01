@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AMS &mdash; Institutional Performance Analytics</title>
+  
+  <!-- Anti-FOUC: Immediate theme restoration before first paint -->
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('ams_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+  </script>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="../assets/css/tailwind.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar Navigation -->
+                <aside class="sidebar" aria-label="Super Admin Navigation">
+      <div class="brand">
+        <img src="../assets/images/logo.png" alt="Bestlink Logo" class="brand-logo" width="32" height="32" style="width: 32px; height: 32px; object-fit: contain; flex-shrink: 0;">
+        <span>AMS</span>
+        <span class="sub-tag">MIS · SUPER ADMIN</span>
+      </div>
+
+      <div class="navgroup">System Control</div>
+      <nav class="nav">
+        <a href="dashboard.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          Overview
+        </a>
+        <a href="devices.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>
+          Device Registry
+        </a>
+        <a href="users.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="8.5" r="2.3"/><path d="M15.8 14.2c2.4.4 4.2 2.5 4.2 5"/></svg>
+          Users &amp; Roles
+        </a>
+        <a href="audit-logs.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Audit Logs
+        </a>
+        <a href="settings.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          System Settings
+        </a>
+      </nav>
+
+      <div class="navgroup">Operations &amp; Monitoring</div>
+      <nav class="nav">
+        <a href="attendance-logs.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Attendance Logs
+        </a>
+        <a href="teacher-attendance.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Teacher Attendance
+        </a>
+        <a href="attendance-calendar.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Attendance Calendar
+        </a>
+        <a href="sections.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16"/></svg>
+          Sections
+        </a>
+        <a href="excuse-slips.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z"/><path d="m9 14 2 2 4-4"/></svg>
+          Excuse Slips
+        </a>
+        <a class="active" href="analytics.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
+          Analytics
+        </a>
+        <a href="parent-alerts.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6 6l.91-.9a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 16.27Z"/></svg>
+          Parent Alerts
+        </a>
+        <a href="awards.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M8.5 12.5 7 21l5-2.5L17 21l-1.5-8.5"/></svg>
+          Awards
+        </a>
+        <a href="reports.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+          Reports
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        SMS 1 · Bestlink College<br>
+        MIS Technical Administration
+      </div>
+    </aside>
+
+    <!-- Main Content Layout -->
+    <div class="main-col">
+      <header class="appbar">
+        <div style="display:flex; align-items:center; gap:12px; margin-right:auto;">
+          <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" aria-label="Toggle Sidebar Navigation" title="Toggle Sidebar (Expand/Collapse)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:13px; font-weight:700; color:var(--text-1);">Analytics</span>
+          </div>
+        </div>
+
+
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <div class="bell" title="Notifications" role="button" tabindex="0">
+          <span class="dot"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </div>
+        
+        <div class="divider"></div>
+        
+        <div class="profile" role="button" tabindex="0">
+          <div class="pf-avatar">SA</div>
+          <div class="pf-info">
+            <div class="pf-name">Super Admin</div>
+            <div class="pf-role">Super Admin · MIS</div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </header>
+
+      <main class="main">
+        <div class="pagehead">
+          <div>
+            <h1>Performance Analytics & Institutional Insights</h1>
+            <p>Longitudinal attendance trends, program comparisons, and student risk evaluation</p>
+          </div>
+          <div class="filter-group">
+            <select id="timeRangeSelect" class="select-field">
+              <option value="30">Last 30 Days</option>
+              <option value="60">Current Semester</option>
+              <option value="7">Last 7 Days</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Metric Cards -->
+        <div class="kpis" style="margin-bottom:20px;">
+          <div class="card kpi">
+            <div class="label">Term Attendance Rate</div>
+            <div class="num" id="metricTermRate">93.4%</div>
+            <span class="chip chip-good">+1.4% vs target</span>
+          </div>
+          <div class="card kpi">
+            <div class="label">Cumulative Tardiness</div>
+            <div class="num" id="metricTotalTardy">142</div>
+            <span class="chip" style="background:var(--late-soft); color:var(--late);">Morning Peak</span>
+          </div>
+          <div class="card kpi">
+            <div class="label">Unexcused Absences</div>
+            <div class="num" id="metricTotalAbsent">89</div>
+            <span class="chip chip-good">-8% vs last month</span>
+          </div>
+          <div class="card kpi">
+            <div class="label">Excuse Acceptance Rate</div>
+            <div class="num" id="metricExcuseRate">87.5%</div>
+            <span class="chip chip-good">Medical Leading</span>
+          </div>
+        </div>
+
+        <!-- Charts Grid: Equal 2-Column Responsive Layout -->
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap:18px; margin-bottom:24px;">
+          <div class="card" style="display:flex; flex-direction:column;">
+            <h3>Morning Arrival Distribution</h3>
+            <div class="sub">Gate tap volume across peak morning arrival slots</div>
+            <div style="position:relative; height:260px; width:100%; margin-top:auto;">
+              <canvas id="arrivalCurveChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column;">
+            <h3>Program Attendance Comparison</h3>
+            <div class="sub">Average attendance percentage by academic department</div>
+            <div style="position:relative; height:260px; width:100%; margin-top:auto;">
+              <canvas id="programBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Year-Level / Cohort Attendance Analysis -->
+        <div class="card" style="margin-bottom:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <div>
+              <h3 style="margin:0 0 4px; font-size:15px; font-weight:700; color:var(--text-1);">Year-Level Cohort Attendance Breakdown</h3>
+              <div class="sub" style="margin:0;">Comparative attendance stability, punctuality rates, and chronic absence distribution across academic year levels</div>
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:8px; padding:6px 12px; background:var(--raised); border:1px solid var(--border-strong); border-radius:8px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+              <span style="font-size:12px; font-weight:600; color:var(--text-1);">Highest Stability: 4th Year (95.2%)</span>
+            </div>
+          </div>
+
+          <!-- 4 Year Levels Grid -->
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px; margin-bottom:18px;">
+            <!-- 1st Year -->
+            <div style="padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--surface);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-weight:700; font-size:13.5px; color:var(--text-1);">1st Year · Freshmen</div>
+                <span class="chip chip-good" style="margin-top:0;">340 Enrolled</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:10px;">
+                <span style="font-size:24px; font-weight:800; color:var(--text-1); letter-spacing:-0.02em;">94.8%</span>
+                <span style="font-size:11.5px; color:var(--present); font-weight:600;">Optimal</span>
+              </div>
+              <!-- Multi-Segment Distribution Bar -->
+              <div style="height:8px; border-radius:4px; overflow:hidden; background:var(--raised); display:flex; margin-bottom:12px;">
+                <div style="width:94.8%; background:var(--present);" title="Present: 94.8%"></div>
+                <div style="width:3.2%; background:var(--late);" title="Tardy: 3.2%"></div>
+                <div style="width:2.0%; background:var(--absent);" title="Absent: 2.0%"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11.5px; color:var(--text-2); margin-bottom:10px;">
+                <div>Tardy: <strong style="color:var(--late);">3.2%</strong></div>
+                <div>Absent: <strong style="color:var(--absent);">2.0%</strong></div>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-3); line-height:1.4;">High morning gate punctuality; strong general education lecture consistency.</div>
+            </div>
+
+            <!-- 2nd Year -->
+            <div style="padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--surface);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-weight:700; font-size:13.5px; color:var(--text-1);">2nd Year · Sophomores</div>
+                <span class="chip" style="margin-top:0; background:var(--raised); color:var(--text-2);">295 Enrolled</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:10px;">
+                <span style="font-size:24px; font-weight:800; color:var(--text-1); letter-spacing:-0.02em;">93.1%</span>
+                <span style="font-size:11.5px; color:var(--present); font-weight:600;">Stable</span>
+              </div>
+              <div style="height:8px; border-radius:4px; overflow:hidden; background:var(--raised); display:flex; margin-bottom:12px;">
+                <div style="width:93.1%; background:var(--present);" title="Present: 93.1%"></div>
+                <div style="width:4.1%; background:var(--late);" title="Tardy: 4.1%"></div>
+                <div style="width:2.8%; background:var(--absent);" title="Absent: 2.8%"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11.5px; color:var(--text-2); margin-bottom:10px;">
+                <div>Tardy: <strong style="color:var(--late);">4.1%</strong></div>
+                <div>Absent: <strong style="color:var(--absent);">2.8%</strong></div>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-3); line-height:1.4;">Major subject transition phase; minor tardiness clusters in midday schedules.</div>
+            </div>
+
+            <!-- 3rd Year -->
+            <div style="padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--surface);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-weight:700; font-size:13.5px; color:var(--text-1);">3rd Year · Juniors</div>
+                <span class="chip" style="margin-top:0; background:var(--late-soft); color:var(--late);">262 Enrolled</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:10px;">
+                <span style="font-size:24px; font-weight:800; color:var(--text-1); letter-spacing:-0.02em;">91.4%</span>
+                <span style="font-size:11.5px; color:var(--late); font-weight:600;">Attention</span>
+              </div>
+              <div style="height:8px; border-radius:4px; overflow:hidden; background:var(--raised); display:flex; margin-bottom:12px;">
+                <div style="width:91.4%; background:var(--present);" title="Present: 91.4%"></div>
+                <div style="width:5.3%; background:var(--late);" title="Tardy: 5.3%"></div>
+                <div style="width:3.3%; background:var(--absent);" title="Absent: 3.3%"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11.5px; color:var(--text-2); margin-bottom:10px;">
+                <div>Tardy: <strong style="color:var(--late);">5.3%</strong></div>
+                <div>Absent: <strong style="color:var(--absent);">3.3%</strong></div>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-3); line-height:1.4;">Intense laboratory load and split shifts; primary target for advisory reminders.</div>
+            </div>
+
+            <!-- 4th Year -->
+            <div style="padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--surface);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="font-weight:700; font-size:13.5px; color:var(--text-1);">4th Year · Seniors</div>
+                <span class="chip chip-good" style="margin-top:0;">210 Enrolled</span>
+              </div>
+              <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:10px;">
+                <span style="font-size:24px; font-weight:800; color:var(--text-1); letter-spacing:-0.02em;">95.2%</span>
+                <span style="font-size:11.5px; color:var(--present); font-weight:600;">Exemplary</span>
+              </div>
+              <div style="height:8px; border-radius:4px; overflow:hidden; background:var(--raised); display:flex; margin-bottom:12px;">
+                <div style="width:95.2%; background:var(--present);" title="Present: 95.2%"></div>
+                <div style="width:2.1%; background:var(--late);" title="Tardy: 2.1%"></div>
+                <div style="width:2.7%; background:var(--absent);" title="Absent: 2.7%"></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:11.5px; color:var(--text-2); margin-bottom:10px;">
+                <div>Tardy: <strong style="color:var(--late);">2.1%</strong></div>
+                <div>Absent: <strong style="color:var(--absent);">2.7%</strong></div>
+              </div>
+              <div style="font-size:11.5px; color:var(--text-3); line-height:1.4;">Capstone &amp; practicum compliance; lowest rate of morning gate tardiness.</div>
+            </div>
+          </div>
+
+          <!-- Bottom Legend & Institutional Insights Bar -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-top:14px; border-top:1px solid var(--border); font-size:12px;">
+            <div style="display:flex; align-items:center; gap:16px;">
+              <span style="display:inline-flex; align-items:center; gap:6px; color:var(--text-2);">
+                <span style="width:8px; height:8px; border-radius:50%; background:var(--present);"></span> Present Rate
+              </span>
+              <span style="display:inline-flex; align-items:center; gap:6px; color:var(--text-2);">
+                <span style="width:8px; height:8px; border-radius:50%; background:var(--late);"></span> Tardy Variance
+              </span>
+              <span style="display:inline-flex; align-items:center; gap:6px; color:var(--text-2);">
+                <span style="width:8px; height:8px; border-radius:50%; background:var(--absent);"></span> Unexcused Absences
+              </span>
+            </div>
+            <div style="color:var(--text-2); font-weight:500;">
+              Total Monitored Cohort: <strong style="color:var(--text-1);" id="totalCohortCount">1,107 Enrolled Students</strong>
+            </div>
+          </div>
+        </div>
+
+
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="../assets/js/pages/admin/analytics.js"></script>
+</body>
+</html>

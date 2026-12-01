@@ -424,7 +424,7 @@ function exportToCsv() {
  * Initializes Attendance Logs view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   // Parse query parameters for deep linking from Dashboard KPIs & quick links
   const urlParams = new URLSearchParams(window.location.search);

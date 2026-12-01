@@ -93,3 +93,7 @@ desktop.ini
 *.sublime-workspace
 *.sublime-project
 .history/
+
+# Playwright test artifacts
+test-results/
+playwright-report/

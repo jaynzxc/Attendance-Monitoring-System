@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 2. Enforce Admin RBAC guard defensively
   try {
-    await requireRole(['admin']);
+    await requireRole(['admin', 'super_admin']);
   } catch (err) {
     console.warn('[AMS Teacher Attendance] RBAC check notice:', err);
   }

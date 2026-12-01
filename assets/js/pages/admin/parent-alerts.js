@@ -250,7 +250,7 @@ function bindFilter() {
  * Initializes Parent Alerts view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   // Try to load from Supabase; fall back to seed data
   const sb = getSupabase();
@@ -258,7 +258,7 @@ async function init() {
     try {
       const { data: students } = await sb
         .from('users')
-        .select('id, first_name, last_name, student_number, sections:section_id(name)')
+        .select('id, first_name, last_name, student_number, student_sections(sections(name))')
         .eq('role', 'student')
         .limit(20);
       // When real absence aggregation is wired, replace SEED_RISK here

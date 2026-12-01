@@ -474,7 +474,7 @@ function addQrScanEntry(name, eventType, status) {
  * Initializes Devices view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   document.getElementById('btnRegisterDevice')?.addEventListener('click', openRegisterDeviceModal);
   document.getElementById('btnGenerateQR')?.addEventListener('click',  startQRSession);
