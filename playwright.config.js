@@ -15,6 +15,6 @@ export default defineConfig({
     command: 'npx.cmd serve . -l 5510',
     url: 'http://localhost:5510/index.html',
     reuseExistingServer: true,
-    timeout: 15000
+    timeout: 30000
   }
 });

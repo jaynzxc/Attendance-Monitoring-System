@@ -812,7 +812,7 @@ async function handleDeleteSchedule() {
  * Initializes Admin Calendar page
  */
 async function init() {
-  await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin', 'acad_official']);
 
   // Month navigation
   document.getElementById('btnPrevMonth')?.addEventListener('click', () => {

@@ -240,7 +240,7 @@ async function renderWorkbench(slipId) {
  * Initializes Excuse Slips view
  */
 async function init() {
-  await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin', 'acad_official']);
 
   // Populate sections dropdown
   const sections = await sectionsApi.getSections();

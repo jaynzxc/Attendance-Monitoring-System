@@ -44,8 +44,14 @@ export async function requireRole(allowedRoles) {
     const userRole = roles[0];
     const defaultProfile = userRole === 'super_admin'
       ? { first_name: 'Super', last_name: 'Admin', role: 'super_admin' }
-      : userRole === 'teacher'
-      ? { first_name: 'Ricardo', last_name: 'Santos', role: 'teacher' }
+      : userRole === 'staff'
+      ? { first_name: 'Office', last_name: 'Staff', role: 'staff' }
+      : userRole === 'acad_official'
+      ? { first_name: 'Academic', last_name: 'Official', role: 'acad_official' }
+      : userRole === 'monitoring'
+      ? { first_name: 'Monitoring', last_name: 'Officer', role: 'monitoring' }
+      : (userRole === 'teacher' || userRole === 'faculty')
+      ? { first_name: 'Ricardo', last_name: 'Santos', role: userRole }
       : userRole === 'student'
       ? { first_name: 'Juan', last_name: 'Dela Cruz', role: 'student' }
       : { first_name: 'Administrator', last_name: '', role: 'admin' };
@@ -137,6 +143,12 @@ export function initLayoutBindings(user) {
       ? 'SA'
       : user.role === 'admin'
       ? 'AD'
+      : user.role === 'staff'
+      ? 'ST'
+      : user.role === 'acad_official'
+      ? 'AO'
+      : user.role === 'monitoring'
+      ? 'MO'
       : `${(user.first_name || 'U')[0]}${(user.last_name || '')[0] || ''}`.toUpperCase();
     avatarEl.textContent = initials;
   }

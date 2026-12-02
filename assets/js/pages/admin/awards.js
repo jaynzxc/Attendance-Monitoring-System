@@ -156,7 +156,7 @@ function previewCertificate(name, num, sec) {
  * Initializes Awards view
  */
 async function init() {
-  await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin', 'acad_official']);
 
   document.getElementById('btnEvaluate')?.addEventListener('click', evaluateCandidates);
   document.getElementById('awardTerm')?.addEventListener('change', () => {

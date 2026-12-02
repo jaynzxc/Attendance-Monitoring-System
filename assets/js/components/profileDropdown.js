@@ -257,8 +257,20 @@ function renderDropdownContent(container) {
     if (path.includes('/student/') || role === 'student') {
       const target = path.includes('/student/') ? 'profile.html' : '../student/profile.html';
       window.location.href = target;
-    } else if (path.includes('/teacher/') || role === 'teacher') {
+    } else if (path.includes('/teacher/') || role === 'teacher' || role === 'faculty') {
       const target = path.includes('/teacher/') ? 'profile.html' : '../teacher/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/staff/') || role === 'staff') {
+      const target = path.includes('/staff/') ? 'profile.html' : '../staff/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/acad-official/') || role === 'acad_official') {
+      const target = path.includes('/acad-official/') ? 'profile.html' : '../acad-official/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/monitoring/') || role === 'monitoring') {
+      const target = path.includes('/monitoring/') ? 'profile.html' : '../monitoring/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/super-admin/') || role === 'super_admin') {
+      const target = path.includes('/super-admin/') ? 'profile.html' : '../super-admin/profile.html';
       window.location.href = target;
     } else {
       const target = path.includes('/admin/') ? 'profile.html' : '../admin/profile.html';
