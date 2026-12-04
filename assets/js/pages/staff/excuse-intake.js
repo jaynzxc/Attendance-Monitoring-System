@@ -5,7 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
-import { toast } from '../../components/toast.js';
+import { showToast } from '../../components/toast.js';
 
 function tdCell(text, className = '') {
   const td = document.createElement('td');
@@ -94,25 +94,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     const reason = (document.getElementById('intakeReason')?.value || '').trim();
 
     if (!studentId || !dateVal || !reason) {
-      toast.warning('Please complete all fields.');
+      showToast('Please complete all fields.', 'warning');
       return;
     }
 
-    const { error } = await sb.from('excuse_slips').insert([{
-      student_id: studentId,
-      date_from: dateVal,
-      date_to: dateVal,
-      reason: `[Front-Desk Intake] ${reason}`,
-      status: 'pending'
-    }]);
-
-    if (error) {
-      toast.error(`Failed to log intake: ${error.message}`);
-      return;
+    const submitBtn = document.getElementById('btnSubmitIntake');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
     }
 
-    toast.success('Physical excuse slip logged for review.');
-    document.getElementById('intakeReason').value = '';
-    await loadIntakeQueue(sb);
+    try {
+      const { error } = await sb.from('excuse_slips').insert([{
+        student_id: studentId,
+        date_from: dateVal,
+        date_to: dateVal,
+        reason: `[Front-Desk Intake] ${reason}`,
+        status: 'pending'
+      }]);
+
+      if (error) {
+        showToast(`Failed to log intake: ${error.message}`, 'danger');
+        return;
+      }
+
+      showToast('Physical excuse slip logged for review.', 'success');
+      document.getElementById('intakeReason').value = '';
+      await loadIntakeQueue(sb);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Intake (Pending)';
+      }
+    }
   });
 });

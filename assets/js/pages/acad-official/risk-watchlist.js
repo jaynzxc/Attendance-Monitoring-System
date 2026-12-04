@@ -51,6 +51,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   const ranked = [...byStudent.values()].sort((a, b) => (b.absent * 2 + b.late) - (a.absent * 2 + a.late));
+  const riskBadge = document.getElementById('riskCountBadge');
+  if (riskBadge) riskBadge.textContent = `${ranked.length} Flagged`;
   ranked.forEach((s) => {
     const tr = document.createElement('tr');
     tr.appendChild(tdCell(s.student_number, 'tabular-nums font-medium'));

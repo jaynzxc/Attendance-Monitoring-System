@@ -5,6 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { showToast } from '../../components/toast.js';
 
 let cachedLogs = [];
 
@@ -73,19 +74,34 @@ function applyFilters() {
   renderLogs(filtered);
 }
 
-async function loadScanLogs() {
+async function loadScanLogs(showFeedback = false) {
   const sb = getSupabase();
   if (!sb) return;
+  const btn = document.getElementById('btnRefreshScans');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+  }
 
-  const { data, error } = await sb
-    .from('attendance_logs')
-    .select('id, scanned_at, scan_method, status, users:student_id(first_name, last_name, student_number, employee_number)')
-    .order('scanned_at', { ascending: false })
-    .limit(150);
+  try {
+    const { data, error } = await sb
+      .from('attendance_logs')
+      .select('id, scanned_at, scan_method, status, users:student_id(first_name, last_name, student_number, employee_number)')
+      .order('scanned_at', { ascending: false })
+      .limit(150);
 
-  if (!error && Array.isArray(data)) {
-    cachedLogs = data;
-    applyFilters();
+    if (!error && Array.isArray(data)) {
+      cachedLogs = data;
+      applyFilters();
+      if (showFeedback) showToast(`Loaded ${data.length} scan log(s).`, 'info');
+    } else if (showFeedback) {
+      showToast('Failed to refresh scan logs.', 'danger');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refresh Logs';
+    }
   }
 }
 
@@ -101,7 +117,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('scanSearchInput')?.addEventListener('input', applyFilters);
   document.getElementById('scanStatusFilter')?.addEventListener('change', applyFilters);
   document.getElementById('scanDateFilter')?.addEventListener('change', applyFilters);
-  document.getElementById('btnRefreshScans')?.addEventListener('click', loadScanLogs);
+  document.getElementById('btnRefreshScans')?.addEventListener('click', () => loadScanLogs(true));
 
-  await loadScanLogs();
+  await loadScanLogs(false);
 });

@@ -118,22 +118,27 @@
           </div>
         </section>
 
-        <section class="card">
-          <h3 style="margin:0 0 12px;">Cohort Summary Table</h3>
-          <div style="overflow-x:auto;">
-            <table class="tbl" style="width:100%; border-collapse:collapse;">
+        <section class="table-card">
+          <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
+            <div>
+              <h3 style="margin:0 0 2px;">Cohort Summary Table</h3>
+              <div class="sub" style="margin:0;">Section-by-section attendance &amp; punctuality breakdown</div>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
               <thead>
                 <tr>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Section</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Year Level</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Total Scans</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Present</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Late</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Punctuality Rate</th>
+                  <th>Section</th>
+                  <th>Year Level</th>
+                  <th>Total Scans</th>
+                  <th>Present</th>
+                  <th>Late</th>
+                  <th>Punctuality Rate</th>
                 </tr>
               </thead>
               <tbody id="deptAnalyticsBody">
-                <tr><td colspan="6" style="text-align:center; padding:16px;">Loading analytics...</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:18px;">Loading analytics...</td></tr>
               </tbody>
             </table>
           </div>

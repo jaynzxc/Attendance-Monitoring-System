@@ -5,6 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { showToast } from '../../components/toast.js';
 
 let cachedRows = [];
 
@@ -17,6 +18,8 @@ function tdCell(text, className = '') {
 
 function renderCompliance(rows) {
   const tbody = document.getElementById('facultyComplianceBody');
+  const badge = document.getElementById('complianceCountBadge');
+  if (badge) badge.textContent = `${rows.length} Logs`;
   if (!tbody) return;
   tbody.replaceChildren();
 
@@ -42,11 +45,11 @@ function renderCompliance(rows) {
     tr.appendChild(tdCell((r.event_type || 'time_in').replace('_', ' ').toUpperCase()));
 
     const stTd = document.createElement('td');
-    const badge = document.createElement('span');
+    const badgeEl = document.createElement('span');
     const st = (r.status || 'present').toLowerCase();
-    badge.className = `badge badge-${st}`;
-    badge.textContent = st.charAt(0).toUpperCase() + st.slice(1);
-    stTd.appendChild(badge);
+    badgeEl.className = `badge badge-${st}`;
+    badgeEl.textContent = st.charAt(0).toUpperCase() + st.slice(1);
+    stTd.appendChild(badgeEl);
     tr.appendChild(stTd);
 
     tbody.appendChild(tr);
@@ -64,27 +67,41 @@ function filterRows() {
   );
 }
 
-async function loadCompliance() {
+async function loadCompliance(showFeedback = false) {
   const sb = getSupabase();
   if (!sb) return;
-  const { data, error } = await sb
-    .from('attendance_logs')
-    .select('id, scanned_at, event_type, status, teacher:teacher_id(id, first_name, last_name, employee_number)')
-    .not('teacher_id', 'is', null)
-    .order('scanned_at', { ascending: false })
-    .limit(150);
+  const btn = document.getElementById('btnRefreshCompliance');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+  }
+  try {
+    const { data, error } = await sb
+      .from('attendance_logs')
+      .select('id, scanned_at, event_type, status, teacher:teacher_id(id, first_name, last_name, employee_number)')
+      .not('teacher_id', 'is', null)
+      .order('scanned_at', { ascending: false })
+      .limit(150);
 
-  if (!error && Array.isArray(data)) {
-    cachedRows = data;
-    filterRows();
-  } else {
-    renderCompliance([]);
+    if (!error && Array.isArray(data)) {
+      cachedRows = data;
+      filterRows();
+      if (showFeedback) showToast(`Loaded ${data.length} faculty compliance log(s).`, 'info');
+    } else {
+      renderCompliance([]);
+      if (showFeedback) showToast('Failed to refresh faculty compliance.', 'danger');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refresh';
+    }
   }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['acad_official', 'admin', 'super_admin']);
   document.getElementById('complianceSearchInput')?.addEventListener('input', filterRows);
-  document.getElementById('btnRefreshCompliance')?.addEventListener('click', loadCompliance);
-  await loadCompliance();
+  document.getElementById('btnRefreshCompliance')?.addEventListener('click', () => loadCompliance(true));
+  await loadCompliance(false);
 });

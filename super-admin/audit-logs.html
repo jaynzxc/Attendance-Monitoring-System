@@ -53,10 +53,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           Audit Logs
         </a>
-        <a href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-          System Settings
-        </a>
       </nav>
 
       <div class="navgroup">Operations &amp; Monitoring</div>
@@ -152,30 +148,37 @@
           </div>
         </div>
 
-        <section class="card">
-          <div class="rowhead" style="flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-            <div style="display:flex; gap:10px; flex-wrap:wrap; width:100%;">
-              <input type="search" id="auditSearchInput" class="input" placeholder="Search action, table, or actor ID..." style="flex:1; min-width:220px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--text-1);">
-              <select id="auditTableFilter" class="input" style="width:auto; min-width:160px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--text-1);">
-                <option value="">All Tables</option>
-              </select>
-            </div>
+        <section class="table-card">
+          <div style="padding:16px 18px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input type="search" id="auditSearchInput" class="input-field" placeholder="Search action, table, or actor ID..." style="flex:1; min-width:220px;">
+            <select id="auditTableFilter" class="select-field" style="width:auto; min-width:160px;">
+              <option value="">All Tables</option>
+            </select>
+            <span id="auditCountBadge" class="badge" style="background:var(--ch-100); color:var(--ch-900); font-weight:700;">0 Events</span>
           </div>
-          <div style="overflow-x:auto;">
-            <table class="tbl" style="width:100%; border-collapse:collapse;">
+          <div class="table-responsive">
+            <table class="data-table">
               <thead>
                 <tr>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Timestamp</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Actor ID</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Action</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Table</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Details</th>
+                  <th>Timestamp</th>
+                  <th>Actor ID</th>
+                  <th>Action</th>
+                  <th>Table</th>
+                  <th>Details</th>
                 </tr>
               </thead>
               <tbody id="auditLogsBody">
-                <tr><td colspan="5" style="text-align:center; padding:16px;">Loading audit logs...</td></tr>
+                <tr><td colspan="5" style="text-align:center; padding:18px;">Loading audit logs...</td></tr>
               </tbody>
             </table>
+          </div>
+          <div id="auditPaginationBar" style="padding:12px 18px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <span id="pageInfoText" style="font-size:12px; color:var(--text-3);">Showing 0 records</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="prevPageBtn" class="btn-secondary" style="padding:4px 10px; font-size:12px;">&lt;</button>
+              <div id="pageNumbersContainer" style="display:flex; gap:4px; align-items:center;"></div>
+              <button type="button" id="nextPageBtn" class="btn-secondary" style="padding:4px 10px; font-size:12px;">&gt;</button>
+            </div>
           </div>
         </section>
       </main>

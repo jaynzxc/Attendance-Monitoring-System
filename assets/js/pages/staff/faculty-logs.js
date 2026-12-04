@@ -5,6 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { showToast } from '../../components/toast.js';
 
 let cachedRows = [];
 
@@ -73,21 +74,35 @@ function filterFacultyLogs() {
   renderFacultyLogs(filtered);
 }
 
-async function loadFacultyLogs() {
+async function loadFacultyLogs(showFeedback = false) {
   const sb = getSupabase();
   if (!sb) return;
-  const { data, error } = await sb
-    .from('attendance_logs')
-    .select('id, scanned_at, event_type, status, teacher:teacher_id(id, first_name, last_name, employee_number)')
-    .not('teacher_id', 'is', null)
-    .order('scanned_at', { ascending: false })
-    .limit(100);
+  const btn = document.getElementById('btnRefreshFaculty');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+  }
+  try {
+    const { data, error } = await sb
+      .from('attendance_logs')
+      .select('id, scanned_at, event_type, status, teacher:teacher_id(id, first_name, last_name, employee_number)')
+      .not('teacher_id', 'is', null)
+      .order('scanned_at', { ascending: false })
+      .limit(100);
 
-  if (!error && Array.isArray(data)) {
-    cachedRows = data;
-    filterFacultyLogs();
-  } else {
-    renderFacultyLogs([]);
+    if (!error && Array.isArray(data)) {
+      cachedRows = data;
+      filterFacultyLogs();
+      if (showFeedback) showToast(`Loaded ${data.length} faculty duty record(s).`, 'info');
+    } else {
+      renderFacultyLogs([]);
+      if (showFeedback) showToast('Failed to refresh faculty logs.', 'danger');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refresh';
+    }
   }
 }
 
@@ -95,6 +110,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['staff', 'admin', 'super_admin']);
   document.getElementById('facultySearchInput')?.addEventListener('input', filterFacultyLogs);
   document.getElementById('facultyDateFilter')?.addEventListener('change', filterFacultyLogs);
-  document.getElementById('btnRefreshFaculty')?.addEventListener('click', loadFacultyLogs);
-  await loadFacultyLogs();
+  document.getElementById('btnRefreshFaculty')?.addEventListener('click', () => loadFacultyLogs(true));
+  await loadFacultyLogs(false);
 });

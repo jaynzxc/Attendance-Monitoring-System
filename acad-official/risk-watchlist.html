@@ -110,20 +110,27 @@
           </div>
         </div>
 
-        <section class="card">
-          <div style="overflow-x:auto;">
-            <table class="tbl" style="width:100%; border-collapse:collapse;">
+        <section class="table-card">
+          <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
+            <div>
+              <h3 style="margin:0 0 2px;">Flagged Students &amp; Intervention Queue</h3>
+              <div class="sub" style="margin:0;">Ranked by unexcused absences and tardy count</div>
+            </div>
+            <span id="riskCountBadge" class="badge" style="background:var(--late-soft); color:var(--late); font-weight:700;">0 Flagged</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
               <thead>
                 <tr>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Student ID</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Student Name</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Late Count</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Absent Count</th>
-                  <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Risk Level</th>
+                  <th>Student ID</th>
+                  <th>Student Name</th>
+                  <th>Late Count</th>
+                  <th>Absent Count</th>
+                  <th>Risk Level</th>
                 </tr>
               </thead>
               <tbody id="riskWatchlistBody">
-                <tr><td colspan="5" style="text-align:center; padding:16px;">Loading risk watchlist...</td></tr>
+                <tr><td colspan="5" style="text-align:center; padding:18px;">Loading risk watchlist...</td></tr>
               </tbody>
             </table>
           </div>

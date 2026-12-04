@@ -54,10 +54,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           Audit Logs
         </a>
-        <a href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-          System Settings
-        </a>
       </nav>
 
       <div class="navgroup">Operations &amp; Monitoring</div>
@@ -184,51 +180,51 @@
         <!-- Two-Column System Panels -->
         <div class="grid2" style="margin-top:20px;">
           <!-- Hardware Telemetry -->
-          <section class="card">
-            <div class="rowhead">
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
               <div>
                 <h3 style="margin:0 0 2px;">Scanner Device Telemetry</h3>
                 <div class="sub" style="margin:0;">Registered ESP32 RFID &amp; QR terminals</div>
               </div>
               <a href="devices.html" class="viewall">View All →</a>
             </div>
-            <div style="overflow-x:auto; margin-top:14px;">
-              <table class="tbl" style="width:100%; border-collapse:collapse;">
+            <div class="table-responsive">
+              <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Device Code</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Location</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Status</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Last Heartbeat</th>
+                    <th>Device Code</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th>Last Heartbeat</th>
                   </tr>
                 </thead>
                 <tbody id="saDevicesBody">
-                  <tr><td colspan="4" style="text-align:center; padding:16px;">Loading devices...</td></tr>
+                  <tr><td colspan="4" style="text-align:center; padding:18px;">Loading devices...</td></tr>
                 </tbody>
               </table>
             </div>
           </section>
 
           <!-- Recent Audit Logs -->
-          <section class="card">
-            <div class="rowhead">
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
               <div>
                 <h3 style="margin:0 0 2px;">Recent System Audit Trail</h3>
                 <div class="sub" style="margin:0;">Latest security, role, and device events</div>
               </div>
               <a href="audit-logs.html" class="viewall">View All →</a>
             </div>
-            <div style="overflow-x:auto; margin-top:14px;">
-              <table class="tbl" style="width:100%; border-collapse:collapse;">
+            <div class="table-responsive">
+              <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Timestamp</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Action</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Target Table</th>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Target Table</th>
                   </tr>
                 </thead>
                 <tbody id="saAuditBody">
-                  <tr><td colspan="3" style="text-align:center; padding:16px;">Loading audit trail...</td></tr>
+                  <tr><td colspan="3" style="text-align:center; padding:18px;">Loading audit trail...</td></tr>
                 </tbody>
               </table>
             </div>

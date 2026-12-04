@@ -5,6 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { showToast } from '../../components/toast.js';
 
 let cachedAlerts = [];
 
@@ -65,26 +66,40 @@ function filterAlerts() {
   );
 }
 
-async function loadAlerts() {
+async function loadAlerts(showFeedback = false) {
   const sb = getSupabase();
   if (!sb) return;
-  const { data, error } = await sb
-    .from('alerts_log')
-    .select('*, users:student_id(first_name, last_name)')
-    .order('id', { ascending: false })
-    .limit(100);
+  const btn = document.getElementById('btnRefreshAlerts');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+  }
+  try {
+    const { data, error } = await sb
+      .from('alerts_log')
+      .select('*, users:student_id(first_name, last_name)')
+      .order('id', { ascending: false })
+      .limit(100);
 
-  if (!error && Array.isArray(data)) {
-    cachedAlerts = data;
-    filterAlerts();
-  } else {
-    renderAlerts([]);
+    if (!error && Array.isArray(data)) {
+      cachedAlerts = data;
+      filterAlerts();
+      if (showFeedback) showToast(`Loaded ${data.length} alert log(s).`, 'info');
+    } else {
+      renderAlerts([]);
+      if (showFeedback) showToast('Failed to refresh alert logs.', 'danger');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refresh';
+    }
   }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['staff', 'admin', 'super_admin']);
   document.getElementById('alertSearchInput')?.addEventListener('input', filterAlerts);
-  document.getElementById('btnRefreshAlerts')?.addEventListener('click', loadAlerts);
-  await loadAlerts();
+  document.getElementById('btnRefreshAlerts')?.addEventListener('click', () => loadAlerts(true));
+  await loadAlerts(false);
 });

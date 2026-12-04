@@ -104,40 +104,43 @@
           </div>
         </div>
 
-        <div class="grid2">
-          <section class="card">
-            <h3 style="margin:0 0 12px;">Log Physical Excuse Slip</h3>
-            <form id="intakeForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="grid2" style="align-items:start;">
+          <section class="card" style="padding:20px;">
+            <div style="margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+              <h3 style="margin:0 0 2px;">Log Physical Excuse Slip</h3>
+              <div class="sub" style="margin:0;">Record walk-in excuse letters for faculty/registrar review</div>
+            </div>
+            <form id="intakeForm" style="display:flex; flex-direction:column; gap:14px;">
               <div>
-                <label for="intakeStudentSelect" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Student</label>
-                <select id="intakeStudentSelect" class="select-field" style="width:100%;" required>
+                <label for="intakeStudentSelect" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Student</label>
+                <select id="intakeStudentSelect" class="select-field" style="width:100%; height:40px; padding:0 12px; border-radius:8px;" required>
                   <option value="">Select student...</option>
                 </select>
               </div>
               <div>
-                <label for="intakeDate" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Date of Absence / Tardy</label>
-                <input type="date" id="intakeDate" class="input-field" style="width:100%;" required>
+                <label for="intakeDate" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Date of Absence / Tardy</label>
+                <input type="date" id="intakeDate" class="input-field" style="width:100%; height:40px; padding:0 12px; border-radius:8px;" required>
               </div>
               <div>
-                <label for="intakeReason" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Reason / Physical Document Notes</label>
-                <textarea id="intakeReason" class="input-field" rows="3" style="width:100%;" placeholder="e.g., Medical certificate submitted at front desk" required></textarea>
+                <label for="intakeReason" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Reason / Physical Document Notes</label>
+                <textarea id="intakeReason" class="input-field" rows="3" style="width:100%; padding:10px 12px; border-radius:8px; resize:vertical; min-height:84px;" placeholder="e.g., Medical certificate submitted at front desk" required></textarea>
               </div>
-              <button type="submit" class="btn-primary" id="btnSubmitIntake">Submit Intake (Pending)</button>
+              <button type="submit" class="btn-primary" id="btnSubmitIntake" style="width:100%; justify-content:center; padding:10px 16px; border-radius:8px; font-weight:600; cursor:pointer;">Submit Intake (Pending)</button>
             </form>
           </section>
 
-          <section class="card">
-            <div class="rowhead" style="margin-bottom:12px;">
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
               <div>
                 <h3 style="margin:0 0 2px;">Recent Intake Queue</h3>
                 <div class="sub" style="margin:0;">Read-only status tracking</div>
               </div>
             </div>
-            <div style="overflow-x:auto;">
-              <table class="tbl" style="width:100%; border-collapse:collapse;">
+            <div class="table-responsive">
+              <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Date</th>
+                    <th>Date</th>
                     <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Student</th>
                     <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Reason</th>
                     <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Status</th>

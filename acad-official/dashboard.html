@@ -144,35 +144,86 @@
           <section class="card">
             <div class="rowhead">
               <div>
-                <h3 style="margin:0 0 2px;">Cohort Attendance Breakdown</h3>
-                <div class="sub" style="margin:0;">Present, Late, and Absent distribution</div>
+                <h3 style="margin:0 0 2px;">Section Attendance Rate</h3>
+                <div class="sub" style="margin:0;">Punctuality &amp; presence rate (%) per cohort</div>
               </div>
               <a href="analytics.html" class="viewall">Full Analytics →</a>
             </div>
-            <div style="position:relative; height:220px; margin-top:14px;">
+            <div style="position:relative; height:240px; margin-top:14px;">
               <canvas id="execBreakdownChart"></canvas>
             </div>
           </section>
 
-          <section class="card">
-            <div class="rowhead">
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
               <div>
                 <h3 style="margin:0 0 2px;">Section Risk Watchlist</h3>
                 <div class="sub" style="margin:0;">Sections with highest tardy/absence flags</div>
               </div>
               <a href="risk-watchlist.html" class="viewall">View All →</a>
             </div>
-            <div style="overflow-x:auto; margin-top:14px;">
-              <table class="tbl" style="width:100%; border-collapse:collapse;">
+            <div class="table-responsive">
+              <table class="data-table">
                 <thead>
                   <tr>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Section</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Year Level</th>
-                    <th style="text-align:left; padding:10px 8px; border-bottom:1px solid var(--border);">Flags</th>
+                    <th>Section</th>
+                    <th>Year Level</th>
+                    <th>Flags</th>
                   </tr>
                 </thead>
                 <tbody id="execRiskBody">
-                  <tr><td colspan="3" style="text-align:center; padding:16px;">Loading watchlist...</td></tr>
+                  <tr><td colspan="3" style="text-align:center; padding:18px;">Loading watchlist...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid2" style="margin-top:20px;">
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
+              <div>
+                <h3 style="margin:0 0 2px;">Recent Faculty Duty Compliance</h3>
+                <div class="sub" style="margin:0;">Latest instructor Time-In &amp; Time-Out logs</div>
+              </div>
+              <a href="faculty-compliance.html" class="viewall">View All →</a>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Faculty Member</th>
+                    <th>Event</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="execFacultyBody">
+                  <tr><td colspan="4" style="text-align:center; padding:18px;">Loading faculty logs...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="table-card">
+            <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
+              <div>
+                <h3 style="margin:0 0 2px;">Recent Excuse Slip Escalations</h3>
+                <div class="sub" style="margin:0;">Institutional excuse slip queue overview</div>
+              </div>
+              <a href="excuse-slips.html" class="viewall">Review All →</a>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Student</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="execSlipsBody">
+                  <tr><td colspan="3" style="text-align:center; padding:18px;">Loading excuse slips...</td></tr>
                 </tbody>
               </table>
             </div>
