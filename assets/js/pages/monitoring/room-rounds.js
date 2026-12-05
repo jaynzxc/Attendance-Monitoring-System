@@ -5,6 +5,7 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { showToast } from '../../components/toast.js';
 
 let cachedRooms = [];
 
@@ -56,40 +57,62 @@ function filterRooms() {
   renderRooms(cachedRooms.filter((r) => `${r.name} ${r.grade_level} ${r.faculty}`.toLowerCase().includes(q)));
 }
 
-async function loadRooms() {
+async function loadRooms(showFeedback = false) {
   const sb = getSupabase();
   if (!sb) return;
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const btn = document.getElementById('btnRefreshRooms');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Refreshing...';
+  }
+  try {
+    const todayStr = new Date().toISOString().slice(0, 10);
 
-  const [{ data: sections }, { data: ss }, { data: ts }, { data: logs }] = await Promise.all([
-    sb.from('sections').select('id, name, grade_level').order('name', { ascending: true }),
-    sb.from('student_sections').select('section_id'),
-    sb.from('teacher_sections').select('section_id, users:teacher_id(first_name, last_name)'),
-    sb.from('attendance_logs').select('section_id, student_id').gte('scanned_at', `${todayStr}T00:00:00`)
-  ]);
+    const [{ data: sections, error: secErr }, { data: ss }, { data: ts }, { data: logs }] = await Promise.all([
+      sb.from('sections').select('id, name, grade_level').order('name', { ascending: true }),
+      sb.from('student_sections').select('section_id'),
+      sb.from('teacher_sections').select('section_id, users:teacher_id(first_name, last_name)'),
+      sb.from('attendance_logs').select('section_id, student_id').gte('scanned_at', `${todayStr}T00:00:00`)
+    ]);
 
-  const secList = Array.isArray(sections) ? sections : [];
-  const ssList = Array.isArray(ss) ? ss : [];
-  const tsList = Array.isArray(ts) ? ts : [];
-  const logList = Array.isArray(logs) ? logs : [];
+    if (secErr) throw secErr;
 
-  cachedRooms = secList.map((s) => {
-    const t = tsList.find((x) => x.section_id === s.id);
-    return {
-      id: s.id,
-      name: s.name || '--',
-      grade_level: s.grade_level || '--',
-      faculty: t?.users ? `${t.users.first_name} ${t.users.last_name}` : 'Unassigned',
-      enrolled: ssList.filter((x) => x.section_id === s.id).length,
-      scanned: logList.filter((x) => x.section_id === s.id && x.student_id).length
-    };
-  });
-  filterRooms();
+    const secList = Array.isArray(sections) ? sections : [];
+    const ssList = Array.isArray(ss) ? ss : [];
+    const tsList = Array.isArray(ts) ? ts : [];
+    const logList = Array.isArray(logs) ? logs : [];
+
+    cachedRooms = secList.map((s) => {
+      const t = tsList.find((x) => x.section_id === s.id);
+      return {
+        id: s.id,
+        name: s.name || '--',
+        grade_level: s.grade_level || '--',
+        faculty: t?.users ? `${t.users.first_name} ${t.users.last_name}` : 'Unassigned',
+        enrolled: ssList.filter((x) => x.section_id === s.id).length,
+        scanned: logList.filter((x) => x.section_id === s.id && x.student_id).length
+      };
+    });
+    filterRooms();
+    if (showFeedback) {
+      showToast(`Refreshed ${cachedRooms.length} room section${cachedRooms.length === 1 ? '' : 's'}.`, 'success');
+    }
+  } catch (err) {
+    console.error('[room-rounds] Failed to load rooms:', err);
+    if (showFeedback) {
+      showToast('Failed to refresh room sections.', 'error');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refresh';
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['monitoring', 'admin', 'super_admin']);
   document.getElementById('roomSearchInput')?.addEventListener('input', filterRooms);
-  document.getElementById('btnRefreshRooms')?.addEventListener('click', loadRooms);
-  await loadRooms();
+  document.getElementById('btnRefreshRooms')?.addEventListener('click', () => loadRooms(true));
+  await loadRooms(false);
 });

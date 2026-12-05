@@ -6,7 +6,7 @@
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
 import { getCurrentUser } from '../../lib/auth.js';
-import { toast } from '../../components/toast.js';
+import { showToast } from '../../components/toast.js';
 
 let sectionScanCounts = new Map();
 let sectionEnrolledCounts = new Map();
@@ -67,27 +67,41 @@ document.addEventListener('DOMContentLoaded', async () => {
     const notes = (document.getElementById('hcNotes')?.value || '').trim();
 
     if (!sectionId || !roomLabel || !user?.id) {
-      toast.warning('Please select a section and enter a room.');
+      showToast('Please select a section and enter a room.', 'warning');
       return;
     }
 
-    const { error } = await sb.from('room_inspections').insert([{
-      inspector_id: user.id,
-      section_id: sectionId,
-      room_label: roomLabel,
-      enrolled_count: sectionEnrolledCounts.get(sectionId) || 0,
-      scanned_count: scannedCount,
-      physical_headcount: physicalHeadcount,
-      faculty_present: facultyPresent,
-      notes
-    }]);
-
-    if (error) {
-      toast.error(`Failed to submit inspection: ${error.message}`);
-      return;
+    const submitBtn = document.getElementById('btnSubmitHeadcount');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
     }
 
-    toast.success('Room inspection logged.');
+    try {
+      const { error } = await sb.from('room_inspections').insert([{
+        inspector_id: user.id,
+        section_id: sectionId,
+        room_label: roomLabel,
+        enrolled_count: sectionEnrolledCounts.get(sectionId) || 0,
+        scanned_count: scannedCount,
+        physical_headcount: physicalHeadcount,
+        faculty_present: facultyPresent,
+        notes
+      }]);
+
+      if (error) {
+        showToast(`Failed to submit inspection: ${error.message}`, 'error');
+        return;
+      }
+
+      showToast('Room inspection logged.', 'success');
+      e.target.reset();
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Inspection';
+      }
+    }
     document.getElementById('hcNotes').value = '';
     document.getElementById('hcPhysicalCount').value = '';
   });
