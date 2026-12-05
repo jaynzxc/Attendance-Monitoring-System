@@ -118,7 +118,7 @@
     /* Login Card UI Design — Inspired by Bestlink AMS UI/UX Architecture */
     .auth-card {
       width: 100%;
-      max-width: 430px;
+      max-width: 490px;
       background: rgba(255, 255, 255, 0.98);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -128,7 +128,7 @@
         0 24px 48px -8px rgba(13, 71, 161, 0.28),
         0 12px 24px -4px rgba(0, 0, 0, 0.14),
         inset 0 1px 0 rgba(255, 255, 255, 0.9);
-      padding: 36px 32px 28px;
+      padding: 36px 36px 28px;
       position: relative;
       z-index: 10;
       animation: cardFadeUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -505,6 +505,148 @@
       line-height: 1.4;
       padding-top: 4px;
     }
+
+    /* Data Privacy Act (RA 10173) Consent */
+    .dpa-consent-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 4px 0 16px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-2);
+    }
+    .dpa-checkbox {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dpa-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--accent);
+      font-size: inherit;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .dpa-link-btn:hover {
+      color: var(--ch-900);
+    }
+    [data-theme="dark"] .dpa-link-btn:hover {
+      color: var(--ch-200);
+    }
+    .dpa-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(13, 27, 42, 0.58);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .dpa-modal-backdrop.open {
+      display: flex;
+    }
+    .dpa-modal {
+      width: 100%;
+      max-width: 500px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 24px 48px -8px rgba(13, 71, 161, 0.28), 0 12px 24px -4px rgba(0, 0, 0, 0.2);
+      padding: 24px 26px;
+      color: var(--text-1);
+    }
+    [data-theme="dark"] .dpa-modal {
+      background: #0c1d38;
+      border-color: rgba(144, 202, 249, 0.22);
+      box-shadow: 0 24px 48px -8px rgba(0, 0, 0, 0.72), 0 12px 24px -4px rgba(0, 0, 0, 0.5);
+    }
+    .dpa-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .dpa-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .dpa-modal-close {
+      background: none;
+      border: none;
+      color: var(--text-3);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+    }
+    .dpa-modal-close:hover {
+      color: var(--text-1);
+      background: var(--ch-100);
+    }
+    [data-theme="dark"] .dpa-modal-close:hover {
+      background: rgba(144, 202, 249, 0.12);
+    }
+    .dpa-modal-body {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-2);
+      max-height: 55vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .dpa-modal-body p {
+      margin: 0 0 10px;
+    }
+    .dpa-modal-body ul {
+      margin: 0 0 12px 18px;
+      padding: 0;
+    }
+    .dpa-modal-body li {
+      margin-bottom: 6px;
+    }
+    .dpa-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .dpa-btn-secondary {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dpa-btn-primary {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .dpa-btn-primary:hover {
+      background: var(--accent-hover);
+    }
   </style>
 </head>
 <body>
@@ -591,6 +733,21 @@
           </div>
         </div>
 
+        <!-- Data Privacy Act (RA 10173) Consent -->
+        <div class="dpa-consent-row">
+          <input
+            type="checkbox"
+            id="dpaConsentCheckbox"
+            class="dpa-checkbox"
+            required
+          >
+          <label for="dpaConsentCheckbox">
+            I agree to the
+            <button type="button" id="openDpaModalBtn" class="dpa-link-btn">Data Privacy Notice (RA 10173)</button>
+            and consent to data processing.
+          </label>
+        </div>
+
         <!-- Submit Button -->
         <button type="submit" id="submitBtn" class="auth-submit-btn">
           <span>Sign in</span>
@@ -655,8 +812,46 @@
     </div>
   </div>
 
+  <!-- Data Privacy Act (RA 10173) Notice Modal -->
+  <div id="dpaModal" class="dpa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dpaModalTitle">
+    <div class="dpa-modal">
+      <div class="dpa-modal-header">
+        <h2 id="dpaModalTitle" class="dpa-modal-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          Data Privacy Notice (RA 10173)
+        </h2>
+        <button type="button" id="closeDpaModalBtn" class="dpa-modal-close" aria-label="Close Data Privacy Notice">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="dpa-modal-body">
+        <p>
+          In compliance with the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, Bestlink College of the Philippines collects and processes personal information through the Attendance Monitoring System (AMS) strictly for legitimate academic, administrative, and campus safety purposes.
+        </p>
+        <ul>
+          <li><strong>Data Collected:</strong> Name, institutional ID (Student/Employee Number), email address, RFID/QR scan timestamps, classroom QR geolocation coordinates, excuse slip attachments, and parent/guardian alert contact details.</li>
+          <li><strong>Purpose:</strong> Daily attendance tracking, tardiness/absence monitoring, parent notifications, academic compliance reporting, and faculty timekeeping.</li>
+          <li><strong>Security Safeguards:</strong> Protected by Role-Based Access Control (RBAC), database Row-Level Security (RLS), 2-Step Email OTP verification, and automatic 5-minute session inactivity timeout.</li>
+        </ul>
+        <p>
+          By proceeding, you consent to the collection and processing of these records in accordance with institutional policy.
+        </p>
+      </div>
+      <div class="dpa-modal-actions">
+        <button type="button" id="cancelDpaModalBtn" class="dpa-btn-secondary">Close</button>
+        <button type="button" id="agreeDpaModalBtn" class="dpa-btn-primary">I Understand &amp; Agree</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { login, getRoleDashboardPath } from './assets/js/lib/auth.js';
+    import { getSupabase } from './assets/js/lib/supabaseClient.js';
     import { initThemeToggle } from './assets/js/lib/rbac-guard.js';
     import { auth2faApi } from './assets/js/api/auth2faApi.js';
 
@@ -670,6 +865,12 @@
     const passwordInput = document.getElementById('passwordInput');
     const passwordToggleBtn = document.getElementById('passwordToggleBtn');
     const eyeIcon = document.getElementById('eyeIcon');
+    const dpaConsentCheckbox = document.getElementById('dpaConsentCheckbox');
+    const dpaModal = document.getElementById('dpaModal');
+    const openDpaModalBtn = document.getElementById('openDpaModalBtn');
+    const closeDpaModalBtn = document.getElementById('closeDpaModalBtn');
+    const cancelDpaModalBtn = document.getElementById('cancelDpaModalBtn');
+    const agreeDpaModalBtn = document.getElementById('agreeDpaModalBtn');
     const submitBtn = document.getElementById('submitBtn');
     const noticeBox = document.getElementById('noticeBox');
 
@@ -787,11 +988,37 @@
       }
     });
 
+    // 2b. Data Privacy Act (RA 10173) Modal Handlers
+    function closeDpaModal() {
+      dpaModal?.classList.remove('open');
+    }
+    openDpaModalBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dpaModal?.classList.add('open');
+    });
+    closeDpaModalBtn?.addEventListener('click', closeDpaModal);
+    cancelDpaModalBtn?.addEventListener('click', closeDpaModal);
+    agreeDpaModalBtn?.addEventListener('click', () => {
+      if (dpaConsentCheckbox) dpaConsentCheckbox.checked = true;
+      closeDpaModal();
+    });
+    dpaModal?.addEventListener('click', (e) => {
+      if (e.target === dpaModal) closeDpaModal();
+    });
+
     // 3. Step 1: Credentials Form Submission
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       errorBanner.style.display = 'none';
       infoBanner.style.display = 'none';
+
+      if (!dpaConsentCheckbox?.checked) {
+        errorMessage.textContent = 'Please agree to the Data Privacy Notice (RA 10173) before signing in.';
+        errorBanner.style.display = 'flex';
+        dpaConsentCheckbox?.focus();
+        return;
+      }
 
       submitBtn.disabled = true;
       submitBtn.style.opacity = '0.75';
@@ -816,6 +1043,15 @@
           submitBtn.style.opacity = '1';
           submitBtn.innerHTML = `<span>Sign in</span>`;
           return;
+        }
+
+        // Record DPA consent timestamp (non-blocking if migration not yet applied)
+        try {
+          localStorage.setItem('ams_dpa_consented_at', new Date().toISOString());
+          const sb = getSupabase();
+          if (sb) await sb.rpc('fn_record_dpa_consent');
+        } catch (dpaErr) {
+          console.warn('[AMS DPA Consent] Non-blocking record warning:', dpaErr);
         }
 
         // Credentials valid: Hold session and proceed to 2FA Step

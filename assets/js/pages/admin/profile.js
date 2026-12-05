@@ -16,7 +16,7 @@ let currentAdmin = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   // 1. Enforce admin role guard
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   // 2. Fetch authenticated admin profile
   currentAdmin = await getCurrentUser() || {

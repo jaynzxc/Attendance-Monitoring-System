@@ -38,23 +38,26 @@ async function evaluateCandidates() {
         .from('users')
         .select(`
           id, first_name, last_name, student_number,
-          sections:section_id (name, program_code)
+          student_sections (sections (name, grade_level))
         `)
         .eq('role', 'student')
         .eq('status', 'active');
 
       if (students && students.length > 0) {
         // Map students into candidates
-        const custom = students.map((s, idx) => ({
-          name: `${s.first_name} ${s.last_name}`,
-          num: s.student_number || `2024-00${101 + idx}`,
-          section: s.sections?.name || '31001',
-          days: 45,
-          present: 45,
-          tardy: 0,
-          rate: 100.0,
-          program: s.sections?.program_code || 'BSIT'
-        }));
+        const custom = students.map((s, idx) => {
+          const sec = s.student_sections?.[0]?.sections;
+          return {
+            name: `${s.first_name} ${s.last_name}`,
+            num: s.student_number || `2024-00${101 + idx}`,
+            section: sec?.name || '31001',
+            days: 45,
+            present: 45,
+            tardy: 0,
+            rate: 100.0,
+            program: sec?.grade_level || 'BSIT'
+          };
+        });
         if (custom.length > 0) mockCandidates = custom;
       }
     }
@@ -153,7 +156,7 @@ function previewCertificate(name, num, sec) {
  * Initializes Awards view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin', 'acad_official']);
 
   document.getElementById('btnEvaluate')?.addEventListener('click', evaluateCandidates);
   document.getElementById('awardTerm')?.addEventListener('change', () => {

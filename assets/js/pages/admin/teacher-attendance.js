@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 2. Enforce Admin RBAC guard defensively
   try {
-    await requireRole(['admin']);
+    await requireRole(['admin', 'super_admin']);
   } catch (err) {
     console.warn('[AMS Teacher Attendance] RBAC check notice:', err);
   }
@@ -178,16 +178,20 @@ async function loadFacultyKpis() {
     let present = 0;
     let late = 0;
     const checkedInTeacherIds = new Set();
+    const timedOutTeacherIds = new Set();
 
-    let timeOutCount = 0;
     (logs || []).forEach(log => {
       const tid = log.teacher_id || log.teacher?.id;
       if (tid && !checkedInTeacherIds.has(tid)) {
         checkedInTeacherIds.add(tid);
-        if (log.status === 'present' || log.time_in) present++;
+        if (log.status === 'present' || log.time_in || log.event_type === 'time_in') present++;
       }
-      if (log.time_out) timeOutCount++;
+      if (tid && (log.time_out || log.event_type === 'time_out')) {
+        timedOutTeacherIds.add(tid);
+      }
     });
+
+    let timeOutCount = timedOutTeacherIds.size;
 
     // If no real DB rows yet, provide realistic active demo counts
     if (present === 0 && checkedInTeacherIds.size === 0) {
@@ -210,6 +214,46 @@ async function loadFacultyKpis() {
   }
 }
 
+function pairTeacherLogsByDay(logs, fallbackDate) {
+  const grouped = new Map();
+  (logs || []).forEach(row => {
+    if (row.time_in !== undefined || row.time_out !== undefined) {
+      const key = `${row.teacher?.id || row.teacher_id || row.id}__${row.date || fallbackDate}`;
+      grouped.set(key, row);
+      return;
+    }
+    const tid = row.teacher_id || row.teacher?.id || row.id;
+    const dateKey = row.scanned_at ? row.scanned_at.slice(0, 10) : fallbackDate;
+    const key = `${tid}__${dateKey}`;
+    const existing = grouped.get(key) || {
+      ...row,
+      date: dateKey,
+      time_in: null,
+      time_out: null,
+      is_active: true
+    };
+    const isOut = row.event_type === 'time_out';
+    if (isOut) {
+      if (!existing.time_out || new Date(row.scanned_at) > new Date(existing.time_out)) {
+        existing.time_out = row.scanned_at;
+      }
+      existing.is_active = false;
+    } else {
+      if (!existing.time_in || new Date(row.scanned_at) < new Date(existing.time_in)) {
+        existing.time_in = row.scanned_at;
+        existing.status = row.status || existing.status;
+      }
+    }
+    if (existing.time_in && existing.time_out) {
+      const diffMs = Math.max(0, new Date(existing.time_out) - new Date(existing.time_in));
+      const mins = Math.floor(diffMs / 60000);
+      existing.duration = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+    }
+    grouped.set(key, existing);
+  });
+  return Array.from(grouped.values());
+}
+
 /**
  * Loads Teacher Attendance Records Table with filters & search
  */
@@ -230,7 +274,7 @@ async function loadTeacherRecords() {
       dateTo: date
     }, currentPage, pageSize);
 
-    let displayRecords = logs || [];
+    let displayRecords = pairTeacherLogsByDay(logs || [], date);
 
     // Filter in-memory if search query present
     if (search) {

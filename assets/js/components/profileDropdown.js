@@ -231,6 +231,14 @@ function renderDropdownContent(container) {
         </svg>
         <span>Profile</span>
       </button>
+      ${(role === 'super_admin' || window.location.pathname.toLowerCase().includes('/super-admin/')) ? `
+      <button type="button" class="profile-menu-item" id="amsMenuSettings" role="menuitem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>
+        </svg>
+        <span>System Settings</span>
+      </button>` : ''}
 
       <!-- Minimal Divider -->
       <div style="border-top: 1px solid var(--border); margin: 3px 0;"></div>
@@ -257,13 +265,31 @@ function renderDropdownContent(container) {
     if (path.includes('/student/') || role === 'student') {
       const target = path.includes('/student/') ? 'profile.html' : '../student/profile.html';
       window.location.href = target;
-    } else if (path.includes('/teacher/') || role === 'teacher') {
+    } else if (path.includes('/teacher/') || role === 'teacher' || role === 'faculty') {
       const target = path.includes('/teacher/') ? 'profile.html' : '../teacher/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/staff/') || role === 'staff') {
+      const target = path.includes('/staff/') ? 'profile.html' : '../staff/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/acad-official/') || role === 'acad_official') {
+      const target = path.includes('/acad-official/') ? 'profile.html' : '../acad-official/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/monitoring/') || role === 'monitoring') {
+      const target = path.includes('/monitoring/') ? 'profile.html' : '../monitoring/profile.html';
+      window.location.href = target;
+    } else if (path.includes('/super-admin/') || role === 'super_admin') {
+      const target = path.includes('/super-admin/') ? 'profile.html' : '../super-admin/profile.html';
       window.location.href = target;
     } else {
       const target = path.includes('/admin/') ? 'profile.html' : '../admin/profile.html';
       window.location.href = target;
     }
+  });
+
+  container.querySelector('#amsMenuSettings')?.addEventListener('click', () => {
+    closeProfileDropdown();
+    const path = window.location.pathname.toLowerCase();
+    window.location.href = path.includes('/super-admin/') ? 'settings.html' : '../super-admin/settings.html';
   });
 
   container.querySelector('#amsMenuLogout')?.addEventListener('click', (e) => {

@@ -49,22 +49,25 @@ async function loadHolidays() {
     return;
   }
 
-  tbody.innerHTML = holidaysList.map(h => `
+  tbody.innerHTML = holidaysList.map(h => {
+    const holidayTitle = h.title || h.description || h.name || 'Institutional Holiday';
+    return `
     <tr>
       <td style="font-weight:700; color:var(--text-1); font-family:monospace;">${h.holiday_date}</td>
-      <td style="font-weight:600;">${h.title}</td>
+      <td style="font-weight:600;">${holidayTitle}</td>
       <td>
         <span class="badge" style="background:var(--raised); color:var(--ch-900); font-weight:600;">
           ${h.holiday_type || 'Exempt Holiday'}
         </span>
       </td>
       <td style="text-align:right;">
-        <button class="btn-danger btn-delete-holiday" data-id="${h.id}" data-title="${h.title}" style="padding:3px 8px; font-size:11px;">
+        <button class="btn-danger btn-delete-holiday" data-id="${h.id}" data-title="${holidayTitle}" style="padding:3px 8px; font-size:11px;">
           Remove
         </button>
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
   document.querySelectorAll('.btn-delete-holiday').forEach(btn => {
     btn.addEventListener('click', async (e) => {
@@ -149,7 +152,7 @@ function openAddHolidayModal() {
           }
 
           try {
-            await settingsApi.addHoliday({ holiday_date, title, holiday_type });
+            await settingsApi.addHoliday({ holiday_date, description: title });
             toast.show(`Holiday "${title}" scheduled.`, 'success');
             Modal.close('holidayModal');
             loadHolidays();
@@ -166,7 +169,7 @@ function openAddHolidayModal() {
  * Initializes Settings view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   loadSettings();
   loadHolidays();

@@ -369,7 +369,7 @@ function renderArrivalCurve(arrivalData) {
  * Initializes Analytics view and connects live database aggregation
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   const timeframeSelect = document.getElementById('timeRangeSelect');
   const selectedDays = timeframeSelect?.value || 30;

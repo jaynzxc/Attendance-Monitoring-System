@@ -1083,7 +1083,7 @@ async function openEditSectionModal(secId = null) {
  * Initializes Sections view
  */
 async function init() {
-  await requireRole(['admin']);
+  await requireRole(['admin', 'super_admin']);
 
   document.getElementById('btnCreateSection')?.addEventListener('click', () => openEditSectionModal());
   loadSections();

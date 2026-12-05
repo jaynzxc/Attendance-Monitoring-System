@@ -42,8 +42,16 @@ export async function requireRole(allowedRoles) {
   if (!sb) {
     console.warn('[AMS RBAC] Supabase client unavailable, skipping live guard.');
     const userRole = roles[0];
-    const defaultProfile = userRole === 'teacher'
-      ? { first_name: 'Ricardo', last_name: 'Santos', role: 'teacher' }
+    const defaultProfile = userRole === 'super_admin'
+      ? { first_name: 'Super', last_name: 'Admin', role: 'super_admin' }
+      : userRole === 'staff'
+      ? { first_name: 'Office', last_name: 'Staff', role: 'staff' }
+      : userRole === 'acad_official'
+      ? { first_name: 'Academic', last_name: 'Official', role: 'acad_official' }
+      : userRole === 'monitoring'
+      ? { first_name: 'Monitoring', last_name: 'Officer', role: 'monitoring' }
+      : (userRole === 'teacher' || userRole === 'faculty')
+      ? { first_name: 'Ricardo', last_name: 'Santos', role: userRole }
       : userRole === 'student'
       ? { first_name: 'Juan', last_name: 'Dela Cruz', role: 'student' }
       : { first_name: 'Administrator', last_name: '', role: 'admin' };
@@ -117,13 +125,30 @@ export function initLayoutBindings(user) {
   }
 
   if (roleEl && user) {
-    const roleCapitalized = user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'Member';
-    roleEl.textContent = roleCapitalized;
+    const roleLabels = {
+      super_admin: 'Super Admin · MIS',
+      admin: 'Admin · Registrar',
+      staff: 'Staff · Office',
+      acad_official: 'Academic Official',
+      monitoring: 'Monitoring Officer',
+      teacher: 'Faculty',
+      faculty: 'Faculty',
+      student: 'Student'
+    };
+    roleEl.textContent = roleLabels[user.role] || (user.role ? user.role.charAt(0).toUpperCase() + user.role.slice(1) : 'Member');
   }
 
   if (avatarEl && user) {
-    const initials = user.role === 'admin'
+    const initials = user.role === 'super_admin'
+      ? 'SA'
+      : user.role === 'admin'
       ? 'AD'
+      : user.role === 'staff'
+      ? 'ST'
+      : user.role === 'acad_official'
+      ? 'AO'
+      : user.role === 'monitoring'
+      ? 'MO'
       : `${(user.first_name || 'U')[0]}${(user.last_name || '')[0] || ''}`.toUpperCase();
     avatarEl.textContent = initials;
   }

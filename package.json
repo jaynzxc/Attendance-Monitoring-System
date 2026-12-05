@@ -9,10 +9,14 @@
   "type": "module",
   "scripts": {
     "build:css": "npx @tailwindcss/cli -i ./assets/css/input.css -o ./assets/css/tailwind.css --minify",
-    "watch:css": "npx @tailwindcss/cli -i ./assets/css/input.css -o ./assets/css/tailwind.css --watch"
+    "watch:css": "npx @tailwindcss/cli -i ./assets/css/input.css -o ./assets/css/tailwind.css --watch",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@tailwindcss/cli": "^4.3.3",
     "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }
