@@ -616,6 +616,22 @@ serve(async (req: Request) => {
       }).catch((e) => console.warn("[AMS Scan Ingest] SMS async dispatch warning:", e));
     }
 
+    // 13b. Side Effect: Asynchronous Push to Academic HR (Neon) for Faculty / Personnel
+    if (["teacher", "faculty", "non_teaching"].includes((userProfile.role || "").toLowerCase())) {
+      fetch(`${supabaseUrl}/functions/v1/hr-neon-sync`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${supabaseServiceKey}`,
+        },
+        body: JSON.stringify({
+          action: "push_attendance",
+          date: dateOnly,
+          user_id: targetUserId,
+        }),
+      }).catch((e) => console.warn("[AMS Scan Ingest] Academic HR async sync warning:", e));
+    }
+
     const durationMs = Date.now() - startTime;
     const identifier = userProfile.role === "teacher" ? userProfile.employee_number : userProfile.student_number;
 

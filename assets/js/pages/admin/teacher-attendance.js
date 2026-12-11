@@ -11,6 +11,7 @@ import { devicesApi } from '../../api/devicesApi.js';
 import { showToast } from '../../components/toast.js';
 import { subscribeToAttendanceLogs } from '../../lib/realtime.js';
 import { renderNumberedPagination } from '../../components/pagination.js';
+import { getSupabase } from '../../lib/supabaseClient.js';
 
 // Page State Variables
 let allFacultyUsers = [];
@@ -44,9 +45,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.warn('[AMS Teacher Attendance] RBAC check notice:', err);
   }
 
-  // 3. Load initial data in parallel for fast rendering
+  // 3. Load faculty roster first, then KPIs, daily records, and active session
+  await loadFacultyList();
   await Promise.allSettled([
-    loadFacultyList(),
     loadFacultyKpis(),
     loadTeacherRecords(),
     checkActiveFacultySession()
@@ -116,6 +117,10 @@ function initSearchAndFilters() {
     }
   });
 
+  document.getElementById('btnExportPayrollDtr')?.addEventListener('click', exportPayrollDtrCsv);
+  document.getElementById('btnSyncHrEmployees')?.addEventListener('click', syncEmployeesFromHr);
+  document.getElementById('btnPushHrAttendance')?.addEventListener('click', pushAttendanceToHr);
+
   btnNext?.addEventListener('click', () => {
     const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
     if (currentPage + 1 < totalPages) {
@@ -130,27 +135,20 @@ function initSearchAndFilters() {
  */
 async function loadFacultyList() {
   try {
-    const { data } = await usersApi.getUsers({ role: 'teacher', pageSize: 100 });
-    if (data && data.length > 0) {
-      allFacultyUsers = data;
-    } else {
-      allFacultyUsers = [
-        { id: 't0000000-0000-0000-0000-000000000001', first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001', email: 'r.santos@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000002', first_name: 'Maria', last_name: 'Corazon', employee_number: '2024-FAC-002', email: 'm.corazon@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000003', first_name: 'Antonio', last_name: 'Luna', employee_number: '2024-FAC-003', email: 'a.luna@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000004', first_name: 'Gabriela', last_name: 'Silang', employee_number: '2024-FAC-004', email: 'g.silang@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000005', first_name: 'Emilio', last_name: 'Aguinaldo', employee_number: '2024-FAC-005', email: 'e.aguinaldo@bcp.edu.ph', role: 'teacher' }
-      ];
-    }
+    const [teachRes, nonTeachRes] = await Promise.all([
+      usersApi.getUsers({ role: 'teacher', pageSize: 100 }),
+      usersApi.getUsers({ role: 'non_teaching', pageSize: 100 })
+    ]);
+    const combined = [...(teachRes?.data || []), ...(nonTeachRes?.data || [])];
+    const seen = new Set();
+    allFacultyUsers = combined.filter((u) => {
+      if (!u?.id || seen.has(u.id)) return false;
+      seen.add(u.id);
+      return true;
+    });
   } catch (e) {
     console.warn('[AMS Teacher Attendance] loadFacultyList error:', e);
-    allFacultyUsers = [
-      { id: 't0000000-0000-0000-0000-000000000001', first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001', email: 'r.santos@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000002', first_name: 'Maria', last_name: 'Corazon', employee_number: '2024-FAC-002', email: 'm.corazon@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000003', first_name: 'Antonio', last_name: 'Luna', employee_number: '2024-FAC-003', email: 'a.luna@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000004', first_name: 'Gabriela', last_name: 'Silang', employee_number: '2024-FAC-004', email: 'g.silang@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000005', first_name: 'Emilio', last_name: 'Aguinaldo', employee_number: '2024-FAC-005', email: 'e.aguinaldo@bcp.edu.ph', role: 'teacher' }
-    ];
+    allFacultyUsers = [];
   }
 }
 
@@ -276,6 +274,26 @@ async function loadTeacherRecords() {
 
     let displayRecords = pairTeacherLogsByDay(logs || [], date);
 
+    // Include active HR/faculty roster members who haven't scanned yet today as 'unmarked'
+    if (!status && !scanMethod && Array.isArray(allFacultyUsers) && allFacultyUsers.length > 0) {
+      const seenTeacherIds = new Set(displayRecords.map((r) => r.teacher_id || r.teacher?.id).filter(Boolean));
+      allFacultyUsers.forEach((u) => {
+        if (!u?.id || seenTeacherIds.has(u.id)) return;
+        displayRecords.push({
+          id: `unmarked-${u.id}`,
+          teacher_id: u.id,
+          teacher: u,
+          date,
+          time_in: null,
+          time_out: null,
+          is_active: false,
+          status: 'unmarked',
+          scan_method: '--',
+          schedule: 'Standard Schedule'
+        });
+      });
+    }
+
     // Filter in-memory if search query present
     if (search) {
       displayRecords = displayRecords.filter(r => {
@@ -285,12 +303,7 @@ async function loadTeacherRecords() {
       });
     }
 
-    // Fallback records for demonstration if database has no rows
-    if (displayRecords.length === 0 && !search && !status && !scanMethod) {
-      displayRecords = getMockTeacherRecords(date);
-    }
-
-    totalRecords = count || displayRecords.length;
+    totalRecords = displayRecords.length;
     currentRecordsList = displayRecords;
 
     if (countBadge) countBadge.textContent = `${totalRecords} Records`;
@@ -409,14 +422,25 @@ function renderTeacherTable(records) {
     const subject = item.section?.subject || item.subject || 'Class Lecture';
     const schedule = item.schedule || 'Standard Schedule';
 
+    const status = (item.status || 'unmarked').toLowerCase();
+    const isAbsentOrExcused = status === 'absent' || status === 'excused';
+
     // Format Time-In
     const timeInRaw = item.time_in || item.scanned_at;
-    const timeInStr = timeInRaw ? new Date(timeInRaw).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+    const timeInStr = (!isAbsentOrExcused && timeInRaw)
+      ? new Date(timeInRaw).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+      : '--:--';
     
     // Format Time-Out
     let timeOutStr = '--:--';
     let durationStr = '--';
-    if (item.time_out) {
+    const isInSession = !isAbsentOrExcused && !item.time_out && Boolean(timeInRaw);
+
+    if (status === 'absent') {
+      durationStr = '0m';
+    } else if (status === 'excused') {
+      durationStr = 'Excused';
+    } else if (item.time_out) {
       timeOutStr = new Date(item.time_out).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
       if (item.duration) {
         durationStr = item.duration;
@@ -425,12 +449,10 @@ function renderTeacherTable(records) {
         const mins = Math.max(0, Math.floor(diffMs / 60000));
         durationStr = `${Math.floor(mins / 60)}h ${mins % 60}m`;
       }
-    } else if (item.is_active || (!item.time_out && timeInRaw)) {
+    } else if (isInSession) {
       timeOutStr = '<span class="badge" style="background:var(--ch-100); color:var(--ch-900); font-size:10px; font-weight:700;"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse mr-1"></span>IN SESSION</span>';
       durationStr = '<span class="font-semibold tabular-nums text-xs" style="color:var(--ch-500);">Ongoing</span>';
     }
-
-    const status = (item.status || 'present').toLowerCase();
     let statusBadge = '';
     if (status === 'present') {
       statusBadge = '<span class="badge" style="background:var(--present-soft); color:var(--present); font-weight:700;">PRESENT</span>';
@@ -438,8 +460,10 @@ function renderTeacherTable(records) {
       statusBadge = '<span class="badge" style="background:var(--late-soft); color:var(--late); font-weight:700;">LATE</span>';
     } else if (status === 'absent') {
       statusBadge = '<span class="badge" style="background:var(--absent-soft); color:var(--absent); font-weight:700;">ABSENT</span>';
-    } else {
+    } else if (status === 'excused') {
       statusBadge = '<span class="badge" style="background:var(--excused-soft); color:var(--excused); font-weight:700;">EXCUSED</span>';
+    } else {
+      statusBadge = '<span class="badge" style="background:var(--raised); color:var(--text-3); font-weight:700;">UNMARKED</span>';
     }
 
     const method = (item.scan_method || 'rfid').toUpperCase();
@@ -482,17 +506,71 @@ function renderTeacherTable(records) {
           <span class="text-xs tabular-nums text-[var(--text-1)]">${durationStr}</span>
         </td>
         <td style="text-align:center;">
-          <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
-            data-id="${t.id || ''}" 
-            data-name="${fullName}" 
-            data-empid="${empId}" 
-            data-status="${status}">
-            Override
-          </button>
+          <div class="inline-flex items-center gap-1.5">
+            ${isInSession ? `
+              <button class="btn-primary btn-timeout text-[11px] py-1 px-2.5 rounded"
+                data-id="${t.id || ''}"
+                data-name="${fullName}">
+                Time Out
+              </button>
+            ` : ''}
+            <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
+              data-id="${t.id || ''}" 
+              data-name="${fullName}" 
+              data-empid="${empId}" 
+              data-status="${status}">
+              Override
+            </button>
+          </div>
         </td>
       </tr>
     `;
   }).join('');
+
+  // Attach Time-Out button handlers
+  tbody.querySelectorAll('.btn-timeout').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const targetId = btn.dataset.id;
+      const targetName = btn.dataset.name || 'Personnel';
+      const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        await attendanceApi.manualAttendanceOverride({
+          userId: targetId,
+          isTeacher: true,
+          eventType: 'time_out',
+          date: dateVal,
+          status: 'present',
+          reason: 'Manual Admin Time-Out'
+        });
+        let hrMsg = '';
+        try {
+          const sb = getSupabase();
+          const { data: hrData, error: hrErr } = await sb?.functions.invoke('hr-neon-sync', {
+            body: { action: 'push_attendance', date: dateVal, user_id: targetId }
+          });
+          if (!hrErr && hrData?.pushed_count > 0) {
+            hrMsg = ' & synced to Academic HR';
+          }
+        } catch (hrErr) {
+          console.warn('[HR Sync] Time-out push warning:', hrErr);
+        }
+        showToast({
+          title: 'Time-Out Recorded',
+          message: `${targetName} checked out${hrMsg}.`,
+          type: 'success'
+        });
+        await loadTeacherRecords();
+        await loadFacultyKpis();
+      } catch (err) {
+        console.error('[Time-Out Error]:', err);
+        showToast({ title: 'Time-Out Failed', message: err.message || 'Could not record time-out.', type: 'error' });
+        btn.disabled = false;
+        btn.textContent = 'Time Out';
+      }
+    });
+  });
 
   // Attach override button handlers
   tbody.querySelectorAll('.btn-override').forEach(btn => {
@@ -1501,25 +1579,48 @@ function initOverrideModal() {
   saveBtn?.addEventListener('click', async () => {
     if (!selectedTeacherForOverride) return;
     const reason = document.getElementById('teacherOverrideReason')?.value.trim() || 'Manual Admin Ingress';
+    const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
 
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
     try {
       await attendanceApi.manualAttendanceOverride({
         userId: selectedTeacherForOverride.id,
+        isTeacher: true,
+        date: dateVal,
         status: targetOverrideStatus,
         reason: reason
       });
 
+      // Automatically push overridden personnel attendance to Academic HR (Neon)
+      let hrPushedMsg = '';
+      try {
+        const sb = getSupabase();
+        const { data: hrData, error: hrErr } = await sb?.functions.invoke('hr-neon-sync', {
+          body: { action: 'push_attendance', date: dateVal, user_id: selectedTeacherForOverride.id }
+        });
+        if (!hrErr && hrData?.pushed_count > 0) {
+          hrPushedMsg = ' & synced to Academic HR';
+        }
+      } catch (hrErr) {
+        console.warn('[HR Sync] Override push warning:', hrErr);
+      }
+
       showToast({
         title: 'Override Recorded',
-        message: `${selectedTeacherForOverride.name} status updated to ${targetOverrideStatus.toUpperCase()}.`,
+        message: `${selectedTeacherForOverride.name} status updated to ${targetOverrideStatus.toUpperCase()}${hrPushedMsg}.`,
         type: 'success'
       });
 
       modal?.classList.add('hidden');
-      loadTeacherRecords();
-      loadFacultyKpis();
+      await loadTeacherRecords();
+      await loadFacultyKpis();
     } catch (e) {
-      showToast({ title: 'Override Failed', message: 'Could not save override.', type: 'danger' });
+      console.error('[Override Error]:', e);
+      showToast({ title: 'Override Failed', message: e.message || 'Could not save override.', type: 'danger' });
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Override';
     }
   });
 }
@@ -1549,4 +1650,136 @@ function openTeacherOverrideModal(teacher) {
   });
 
   modal?.classList.remove('hidden');
+}
+
+
+/**
+ * Exports current timekeeping records in EDP / Payroll DTR CSV format.
+ */
+function exportPayrollDtrCsv() {
+  const rows = Array.isArray(currentRecordsList) ? currentRecordsList : [];
+  if (!rows.length) {
+    showToast({ title: 'Nothing to Export', message: 'No timekeeping records match the current filter.', type: 'warning' });
+    return;
+  }
+
+  const esc = (v) => {
+    const str = String(v ?? '');
+    return str.includes(',') || str.includes('"') || str.includes('\n') ? '"' + str.replace(/"/g, '""') + '"' : str;
+  };
+
+  const headers = ['Employee ID', 'Employee Name', 'Date', 'Time In', 'Time Out', 'Minutes Late', 'Duration (Minutes)', 'Status', 'Payroll Credit', 'Scan Method'];
+  const lines = [headers.join(',')];
+
+  rows.forEach((r) => {
+    const user = r.teacher || r.users || {};
+    const empId = user.employee_number || r.employee_number || '--';
+    const empName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || r.teacher_name || 'Personnel';
+    const dateStr = r.summary_date || (r.scanned_at ? String(r.scanned_at).slice(0, 10) : '--');
+    const timeIn = r.time_in || r.scanned_at || '--';
+    const timeOut = r.time_out || '--';
+    const lateMins = Number(r.minutes_late || 0);
+    const durMins = Number(r.duration_minutes || 0);
+    const rawStatus = (r.status || 'present').toLowerCase();
+    const status = rawStatus.toUpperCase();
+    const payrollCredit = rawStatus === 'excused'
+      ? 'Paid (Approved Leave / OB)'
+      : rawStatus === 'absent'
+        ? 'Deductible / Unpaid'
+        : 'Paid (Regular Duty)';
+    const method = (r.scan_method || 'rfid').toUpperCase();
+    lines.push([empId, empName, dateStr, timeIn, timeOut, lateMins, durMins, status, payrollCredit, method].map(esc).join(','));
+  });
+
+  const csvContent = '\uFEFF' + lines.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateTag = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `AMS_EDP_Payroll_DTR_${dateTag}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast({ title: 'EDP / Payroll DTR Exported', message: `Exported ${rows.length} timekeeping record(s).`, type: 'success' });
+}
+
+async function syncEmployeesFromHr() {
+  const sb = getSupabase();
+  const btn = document.getElementById('btnSyncHrEmployees');
+  if (!sb) {
+    showToast({ title: 'Unavailable', message: 'Supabase client unavailable.', type: 'error' });
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing HR...'; }
+  try {
+    const { data, error } = await sb.functions.invoke('hr-neon-sync', {
+      body: { action: 'pull_employees' }
+    });
+    if (error) {
+      let detail = error.message;
+      try {
+        const errJson = await error.context?.json();
+        if (errJson?.message) detail = errJson.message;
+      } catch (_) {}
+      throw new Error(detail || 'HR sync failed');
+    }
+    if (data?.success === false) {
+      throw new Error(data?.message || 'HR sync failed');
+    }
+    showToast({
+      title: 'Academic HR Employees Synced',
+      message: `Synced ${data?.synced_count || 0} personnel (${data?.created_count || 0} new, ${data?.leaves_synced || 0} approved leave day(s)).`,
+      type: 'success'
+    });
+    await loadFacultyList();
+    await loadTeacherRecords();
+    await loadFacultyKpis();
+  } catch (err) {
+    console.error('[HR Sync] pull_employees error:', err);
+    showToast({ title: 'HR Sync Failed', message: err.message || 'Could not reach hr-neon-sync.', type: 'error' });
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Sync HR Employees'; }
+  }
+}
+
+async function pushAttendanceToHr() {
+  const sb = getSupabase();
+  const btn = document.getElementById('btnPushHrAttendance');
+  if (!sb) {
+    showToast({ title: 'Unavailable', message: 'Supabase client unavailable.', type: 'error' });
+    return;
+  }
+  const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
+  if (btn) { btn.disabled = true; btn.textContent = 'Pushing...'; }
+  try {
+    const { data, error } = await sb.functions.invoke('hr-neon-sync', {
+      body: { action: 'push_attendance', date: dateVal }
+    });
+    if (error) {
+      let detail = error.message;
+      try {
+        const errJson = await error.context?.json();
+        if (errJson?.message) detail = errJson.message;
+      } catch (_) {}
+      throw new Error(detail || 'Push failed');
+    }
+    if (data?.success === false) {
+      throw new Error(data?.message || 'Push failed');
+    }
+    const pushed = Number(data?.pushed_count || 0);
+    showToast({
+      title: pushed > 0 ? 'Pushed to Academic HR' : 'No Scanned Logs to Push',
+      message: pushed > 0
+        ? `Synced ${pushed} log(s) for ${dateVal} (${data?.skipped_unmatched || 0} unmatched).`
+        : `No attendance scans or overrides recorded for ${dateVal} yet. Mark/Override a teacher or scan first.`,
+      type: pushed > 0 ? 'success' : 'info'
+    });
+  } catch (err) {
+    console.error('[HR Sync] push_attendance error:', err);
+    showToast({ title: 'HR Push Failed', message: err.message || 'Could not reach hr-neon-sync.', type: 'error' });
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Push Attendance to HR'; }
+  }
 }

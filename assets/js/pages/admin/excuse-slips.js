@@ -5,6 +5,8 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { excuseSlipsApi } from '../../api/excuseSlipsApi.js';
+import { disputesApi } from '../../api/disputesApi.js';
+import { getSupabase } from '../../lib/supabaseClient.js';
 import { sectionsApi } from '../../api/sectionsApi.js';
 import { toast } from '../../components/toast.js';
 
@@ -17,8 +19,9 @@ let selectedSlipId = null;
 async function loadQueue() {
   const status = document.getElementById('filterSlipStatus')?.value || null;
   const sectionId = document.getElementById('filterSlipSection')?.value || null;
+  const requestType = document.getElementById('filterSlipType')?.value || null;
 
-  slipsQueue = await excuseSlipsApi.getExcuseSlips({ status, sectionId });
+  slipsQueue = await excuseSlipsApi.getExcuseSlips({ status, sectionId, requestType });
   renderQueueList();
 
   // If previous selected slip still in list, re-select; otherwise select first if available
@@ -68,7 +71,7 @@ function renderQueueList() {
           <span class="badge badge-${status}">${status}</span>
         </div>
         <div style="font-size:12px; color:var(--text-2); margin-bottom:6px;">
-          <span style="font-weight:600; color:var(--ch-500);">${slip.reason_category}</span> · ${slip.start_date} ${slip.end_date ? 'to ' + slip.end_date : ''}
+          <span style="font-weight:600; color:var(--ch-500);">[${({ excuse: 'Excuse', leave: 'Leave', official_business: 'OB' })[slip.request_type] || 'Excuse'}] ${slip.reason_category}</span> · ${slip.start_date} ${slip.end_date ? 'to ' + slip.end_date : ''}
         </div>
         <div style="font-size:11.5px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
           "${slip.reason}"
@@ -207,6 +210,18 @@ async function renderWorkbench(slipId) {
     const notes = document.getElementById('reviewerNotesInput')?.value.trim() || 'Approved by Registrar';
     try {
       await excuseSlipsApi.reviewExcuseSlip(slip.id, 'Approved', notes);
+      // If personnel Leave / OB, push Approved Leave / OB status to Academic HR Neon
+      try {
+        const sb = getSupabase();
+        const role = (slip.student?.role || '').toLowerCase();
+        if (sb && ['teacher', 'faculty', 'non_teaching'].includes(role)) {
+          await sb.functions.invoke('hr-neon-sync', {
+            body: { action: 'push_attendance', date: slip.start_date || slip.date_from, user_id: slip.student_id }
+          });
+        }
+      } catch (hrErr) {
+        console.warn('[HR Sync] Approved Leave/OB push warning:', hrErr);
+      }
       toast.show(`Excuse slip approved. Daily attendance status for ${studentName} updated to Excused.`, 'success');
       loadQueue();
     } catch (err) {
@@ -256,9 +271,121 @@ async function init() {
 
   // Filter bindings
   document.getElementById('filterSlipStatus')?.addEventListener('change', loadQueue);
+  document.getElementById('filterSlipType')?.addEventListener('change', loadQueue);
   document.getElementById('filterSlipSection')?.addEventListener('change', loadQueue);
+  document.getElementById('filterDisputeStatus')?.addEventListener('change', loadDisputesQueue);
 
   loadQueue();
+  loadDisputesQueue();
+}
+
+async function loadDisputesQueue() {
+  const tbody = document.getElementById('adminDisputesBody');
+  if (!tbody) return;
+
+  const status = document.getElementById('filterDisputeStatus')?.value || 'all';
+  const disputes = await disputesApi.getDisputes({ status });
+  tbody.replaceChildren();
+
+  if (!disputes.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 7;
+    td.style.textAlign = 'center';
+    td.style.padding = '18px';
+    td.textContent = 'No attendance disputes found for this filter.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  const typeLabels = {
+    missed_scan: 'Missed Scan',
+    wrong_status: 'Wrong Status',
+    device_error: 'Device Error',
+    other: 'Other'
+  };
+
+  disputes.forEach((d) => {
+    const tr = document.createElement('tr');
+    const mkTd = (txt, cls = '') => {
+      const td = document.createElement('td');
+      if (cls) td.className = cls;
+      td.textContent = txt;
+      return td;
+    };
+
+    const user = d.user || {};
+    const name = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown User';
+    const idTag = user.student_number || user.employee_number || user.role || '';
+
+    tr.appendChild(mkTd(d.dispute_date || '--', 'tabular-nums'));
+    tr.appendChild(mkTd(idTag ? `${name} (${idTag})` : name, 'font-medium'));
+    tr.appendChild(mkTd(typeLabels[d.dispute_type] || d.dispute_type || '--'));
+    tr.appendChild(mkTd((d.requested_status || 'present').toUpperCase()));
+    tr.appendChild(mkTd(d.reason || '--'));
+
+    const stTd = document.createElement('td');
+    const st = (d.status || 'pending').toLowerCase();
+    const badge = document.createElement('span');
+    badge.className = `badge badge-${st}`;
+    badge.textContent = st;
+    stTd.appendChild(badge);
+    tr.appendChild(stTd);
+
+    const actTd = document.createElement('td');
+    actTd.style.textAlign = 'right';
+    if (st === 'pending') {
+      const wrap = document.createElement('div');
+      wrap.style.display = 'inline-flex';
+      wrap.style.gap = '6px';
+
+      const approveBtn = document.createElement('button');
+      approveBtn.type = 'button';
+      approveBtn.className = 'btn-primary';
+      approveBtn.style.padding = '5px 10px';
+      approveBtn.style.fontSize = '11.5px';
+      approveBtn.textContent = 'Approve';
+      approveBtn.addEventListener('click', async () => {
+        approveBtn.disabled = true;
+        try {
+          await disputesApi.reviewDispute(d.id, 'approved', 'Approved and attendance status updated.');
+          toast.show('Dispute approved and attendance log updated.', 'success');
+          await loadDisputesQueue();
+        } catch (err) {
+          toast.show('Failed to approve dispute: ' + (err.message || 'Error'), 'error');
+          approveBtn.disabled = false;
+        }
+      });
+
+      const rejectBtn = document.createElement('button');
+      rejectBtn.type = 'button';
+      rejectBtn.className = 'btn-secondary';
+      rejectBtn.style.padding = '5px 10px';
+      rejectBtn.style.fontSize = '11.5px';
+      rejectBtn.textContent = 'Reject';
+      rejectBtn.addEventListener('click', async () => {
+        rejectBtn.disabled = true;
+        try {
+          await disputesApi.reviewDispute(d.id, 'rejected', 'Dispute rejected after verification.');
+          toast.show('Dispute rejected.', 'info');
+          await loadDisputesQueue();
+        } catch (err) {
+          toast.show('Failed to reject dispute: ' + (err.message || 'Error'), 'error');
+          rejectBtn.disabled = false;
+        }
+      });
+
+      wrap.appendChild(approveBtn);
+      wrap.appendChild(rejectBtn);
+      actTd.appendChild(wrap);
+    } else {
+      actTd.textContent = d.reviewer_notes || 'Reviewed';
+    }
+    tr.appendChild(actTd);
+
+    tbody.appendChild(tr);
+  });
 }
 
 if (document.readyState === 'loading') {

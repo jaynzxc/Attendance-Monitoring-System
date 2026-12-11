@@ -257,6 +257,74 @@
             </div>
           </div>
         </div>
+
+        <!-- Attendance Disputes Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-8">
+          <div class="card p-6 lg:col-span-1">
+            <h2 class="text-base font-semibold mb-1">File Attendance Dispute</h2>
+            <p class="text-xs mb-4" style="color: var(--text-2);">
+              Contest a missed RFID/QR scan or incorrect Late/Absent status.
+            </p>
+            <form id="disputeForm" class="space-y-3">
+              <div>
+                <label for="disputeDate" class="block text-xs font-semibold mb-1" style="color: var(--text-2);">Date of Attendance *</label>
+                <input type="date" id="disputeDate" required class="w-full px-3 py-2 text-xs rounded-lg border focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text-1);">
+              </div>
+              <div>
+                <label for="disputeType" class="block text-xs font-semibold mb-1" style="color: var(--text-2);">Dispute Type *</label>
+                <select id="disputeType" required class="w-full px-3 py-2 text-xs rounded-lg border focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text-1);">
+                  <option value="missed_scan">Missed Scan / Scanner Issue</option>
+                  <option value="wrong_status">Incorrect Status (Late/Absent)</option>
+                  <option value="device_error">RFID / QR Device Error</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label for="requestedStatus" class="block text-xs font-semibold mb-1" style="color: var(--text-2);">Requested Correction *</label>
+                <select id="requestedStatus" required class="w-full px-3 py-2 text-xs rounded-lg border focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text-1);">
+                  <option value="present">Mark as Present</option>
+                  <option value="excused">Mark as Excused</option>
+                </select>
+              </div>
+              <div>
+                <label for="disputeReason" class="block text-xs font-semibold mb-1" style="color: var(--text-2);">Explanation *</label>
+                <textarea id="disputeReason" required rows="3" placeholder="Describe what happened (e.g., tapped RFID at Gate 1 at 7:55 AM)..." class="w-full p-2.5 text-xs rounded-lg border focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text-1);"></textarea>
+              </div>
+              <button type="submit" id="submitDisputeBtn" class="btn-primary text-xs font-semibold w-full">
+                Submit Dispute
+              </button>
+            </form>
+          </div>
+
+          <div class="card overflow-hidden lg:col-span-2">
+            <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border);">
+              <div>
+                <h2 class="text-base font-semibold">My Attendance Disputes</h2>
+                <p class="text-xs" style="color: var(--text-2);">Track dispute verification and log corrections</p>
+              </div>
+              <span class="text-xs font-mono" style="color: var(--text-3);" id="disputesCountBadge">0 Disputes</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="border-b text-xs uppercase tracking-wider font-semibold" style="background: var(--surface-hover); border-color: var(--border); color: var(--text-2);">
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4">Type</th>
+                    <th class="py-3 px-4">Requested</th>
+                    <th class="py-3 px-4">Reason</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4">Remarks</th>
+                  </tr>
+                </thead>
+                <tbody id="studentDisputesBody" class="divide-y" style="border-color: var(--border);">
+                  <tr>
+                    <td colspan="6" class="py-8 text-center text-xs" style="color: var(--text-3);">Loading disputes...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </div>

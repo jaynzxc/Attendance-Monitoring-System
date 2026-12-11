@@ -7,6 +7,8 @@
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getCurrentUser } from '../../lib/auth.js';
 import { attendanceApi } from '../../api/attendanceApi.js';
+import { excuseSlipsApi } from '../../api/excuseSlipsApi.js';
+import { disputesApi } from '../../api/disputesApi.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
 import { subscribeToAttendanceLogs, unsubscribeChannel } from '../../lib/realtime.js';
 import { showToast } from '../../components/toast.js';
@@ -23,13 +25,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['teacher']);
 
   // 2. Fetch authenticated teacher profile
-  currentTeacher = await getCurrentUser() || {
-    id: 'b0000000-0000-0000-0000-000000000001',
-    first_name: 'Ricardo',
-    last_name: 'Santos',
-    employee_number: 'EMP-2018-042',
-    role: 'teacher'
-  };
+  currentTeacher = await getCurrentUser();
+  if (!currentTeacher?.id) return;
 
   // 3. Populate Header & Credential Card
   initCredentialProfile(currentTeacher);
@@ -40,11 +37,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 5. Load Personal Daily Paired Attendance Records
   await loadPersonalLogs();
 
-  // 6. Setup Event Listeners
+  // 6. Setup Event Listeners & Faculty Leave/OB + Dispute Forms
   initListeners();
+  initFacultyLeaveAndDisputeForms();
 
-  // 7. Subscribe to Real-Time Gate Ingress
+  // 7. Subscribe to Real-Time Gate Ingress & Load Leave/Disputes
   initRealtimeFeed();
+  await Promise.allSettled([loadTeacherLeaveHistory(), loadTeacherDisputes()]);
 });
 
 window.addEventListener('beforeunload', () => {
@@ -368,3 +367,148 @@ function initRealtimeFeed() {
   });
 }
 
+
+
+function initFacultyLeaveAndDisputeForms() {
+  const today = new Date().toISOString().slice(0, 10);
+  ['teacherLeaveFrom', 'teacherLeaveTo', 'teacherDisputeDate'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = today;
+  });
+
+  document.getElementById('teacherLeaveForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const requestType = document.getElementById('teacherRequestType')?.value || 'leave';
+    const dateFrom = document.getElementById('teacherLeaveFrom')?.value;
+    const dateTo = document.getElementById('teacherLeaveTo')?.value;
+    const reason = (document.getElementById('teacherLeaveReason')?.value || '').trim();
+    const btn = document.getElementById('btnSubmitTeacherLeave');
+
+    if (!dateFrom || !dateTo || reason.length < 5) {
+      showToast('Please enter dates and a brief reason.', 'warning');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+    try {
+      await excuseSlipsApi.submitExcuseSlip({
+        studentId: currentTeacher.id,
+        sectionId: null,
+        requestType,
+        reasonCategory: requestType === 'official_business' ? 'Official Business' : 'Faculty Leave',
+        reason,
+        dateFrom,
+        dateTo
+      });
+      showToast('Leave / OB request submitted for Admin approval.', 'success');
+      document.getElementById('teacherLeaveReason').value = '';
+      await loadTeacherLeaveHistory();
+    } catch (err) {
+      showToast('Failed to submit request: ' + (err.message || 'Error'), 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Submit Leave / OB Request'; }
+    }
+  });
+
+  document.getElementById('teacherDisputeForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const disputeDate = document.getElementById('teacherDisputeDate')?.value;
+    const disputeType = document.getElementById('teacherDisputeType')?.value || 'missed_scan';
+    const reason = (document.getElementById('teacherDisputeReason')?.value || '').trim();
+    const btn = document.getElementById('btnSubmitTeacherDispute');
+
+    if (!disputeDate || reason.length < 5) {
+      showToast('Please enter the date and explanation.', 'warning');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+    try {
+      await disputesApi.submitDispute({
+        userId: currentTeacher.id,
+        disputeDate,
+        disputeType,
+        requestedStatus: 'present',
+        reason
+      });
+      showToast('Timekeeping dispute submitted for review.', 'success');
+      document.getElementById('teacherDisputeReason').value = '';
+      await loadTeacherDisputes();
+    } catch (err) {
+      showToast('Failed to submit dispute: ' + (err.message || 'Error'), 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Submit Timekeeping Dispute'; }
+    }
+  });
+}
+
+async function loadTeacherLeaveHistory() {
+  const tbody = document.getElementById('teacherLeaveHistoryBody');
+  if (!tbody || !currentTeacher?.id) return;
+  const list = await excuseSlipsApi.getExcuseSlips({ studentId: currentTeacher.id });
+  tbody.replaceChildren();
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.className = 'py-4 text-center';
+    td.style.color = 'var(--text-3)';
+    td.textContent = 'No Leave or OB requests submitted yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  list.slice(0, 10).forEach((s) => {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.className = 'py-2 px-2 tabular-nums';
+    td1.textContent = s.start_date === s.end_date ? s.start_date : `${s.start_date} - ${s.end_date}`;
+    const td2 = document.createElement('td');
+    td2.className = 'py-2 px-2';
+    const tag = s.request_type === 'official_business' ? 'OB' : s.request_type === 'leave' ? 'Leave' : 'Excuse';
+    td2.textContent = `[${tag}] ${s.reason || '--'}`;
+    const td3 = document.createElement('td');
+    td3.className = 'py-2 px-2';
+    const st = (s.status || 'pending').toLowerCase();
+    const pill = document.createElement('span');
+    pill.className = `pill ${st === 'approved' ? 'pill-present' : st === 'rejected' ? 'pill-absent' : 'pill-pending'} text-[10px] uppercase font-bold`;
+    pill.textContent = st;
+    td3.appendChild(pill);
+    tr.append(td1, td2, td3);
+    tbody.appendChild(tr);
+  });
+}
+
+async function loadTeacherDisputes() {
+  const tbody = document.getElementById('teacherDisputeHistoryBody');
+  if (!tbody || !currentTeacher?.id) return;
+  const list = await disputesApi.getDisputes({ userId: currentTeacher.id });
+  tbody.replaceChildren();
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.className = 'py-4 text-center';
+    td.style.color = 'var(--text-3)';
+    td.textContent = 'No timekeeping disputes filed yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  list.slice(0, 10).forEach((d) => {
+    const tr = document.createElement('tr');
+    const td1 = document.createElement('td');
+    td1.className = 'py-2 px-2 tabular-nums';
+    td1.textContent = d.dispute_date || '--';
+    const td2 = document.createElement('td');
+    td2.className = 'py-2 px-2';
+    td2.textContent = d.reason || '--';
+    const td3 = document.createElement('td');
+    td3.className = 'py-2 px-2';
+    const st = (d.status || 'pending').toLowerCase();
+    const pill = document.createElement('span');
+    pill.className = `pill ${st === 'approved' ? 'pill-present' : st === 'rejected' ? 'pill-absent' : 'pill-pending'} text-[10px] uppercase font-bold`;
+    pill.textContent = st;
+    td3.appendChild(pill);
+    tr.append(td1, td2, td3);
+    tbody.appendChild(tr);
+  });
+}

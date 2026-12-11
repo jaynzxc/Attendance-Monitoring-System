@@ -254,13 +254,10 @@ export const attendanceApi = {
       const { data, count, error } = await query;
       if (error) throw error;
 
-      if (data && data.length > 0) {
-        return { data, count: count || data.length };
-      }
-      return this._getMockAttendanceLogs(filters, page, pageSize);
+      return { data: data || [], count: count || 0 };
     } catch (err) {
-      console.warn('[AMS API] getAttendanceLogs fallback to mock:', err);
-      return this._getMockAttendanceLogs(filters, page, pageSize);
+      console.error('[AMS API] getAttendanceLogs error:', err);
+      return { data: [], count: 0 };
     }
   },
 
@@ -1357,24 +1354,78 @@ export const attendanceApi = {
    */
   async manualAttendanceOverride(params) {
     const sb = getSupabase();
-    if (sb) {
-      try {
-        const { data, error } = await sb.rpc('fn_manual_attendance_override', {
-          p_user_id: params.user_id || params.studentId || params.userId,
-          p_section_id: params.section_id || params.sectionId || null,
-          p_session_id: params.session_id || params.sessionId || null,
-          p_status: params.status || 'present',
-          p_reason: params.reason || 'Manual correction',
-          p_actor_id: params.actor_id || params.teacherId || null
-        });
+    if (!sb) throw new Error('Supabase client unavailable');
 
-        if (!error && data) return data;
-      } catch (e) {
-        console.warn('[AMS API] manualAttendanceOverride RPC warning:', e);
+    const targetId = params.user_id || params.studentId || params.userId;
+    const targetStatus = (params.status || 'present').toLowerCase();
+    const dateStr = params.date || new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
+
+    if (!targetId) throw new Error('Target user ID is required.');
+
+    if (params.isTeacher) {
+      const eventType = (params.eventType || 'time_in').toLowerCase();
+      const { error: logErr } = await sb.from('attendance_logs').insert([{
+        teacher_id: targetId,
+        section_id: params.section_id || params.sectionId || null,
+        scanned_at: nowIso,
+        event_type: eventType,
+        scan_method: 'manual',
+        status: targetStatus
+      }]);
+      if (logErr) throw logErr;
+
+      if (eventType === 'time_out') {
+        const { data: existingSum } = await sb
+          .from('attendance_summary')
+          .select('id')
+          .eq('user_id', targetId)
+          .eq('summary_date', dateStr)
+          .maybeSingle();
+
+        if (existingSum) {
+          const { error: updErr } = await sb
+            .from('attendance_summary')
+            .update({ time_out: nowIso })
+            .eq('id', existingSum.id);
+          if (updErr) throw updErr;
+        } else {
+          const { error: insErr } = await sb.from('attendance_summary').insert([{
+            user_id: targetId,
+            summary_date: dateStr,
+            time_out: nowIso,
+            status: targetStatus,
+            minutes_late: 0,
+            scan_method: 'manual'
+          }]);
+          if (insErr) throw insErr;
+        }
+      } else {
+        const { error: sumErr } = await sb.from('attendance_summary').upsert(
+          [{
+            user_id: targetId,
+            summary_date: dateStr,
+            time_in: (targetStatus === 'absent' || targetStatus === 'excused') ? null : nowIso,
+            status: targetStatus,
+            minutes_late: 0,
+            scan_method: 'manual'
+          }],
+          { onConflict: 'user_id,summary_date' }
+        );
+        if (sumErr) throw sumErr;
       }
+
+      return { success: true, status: targetStatus, event_type: eventType, is_manual: true };
     }
 
-    return { success: true, status: params.status, is_manual: true };
+    const { data, error } = await sb.rpc('fn_manual_attendance_override', {
+      p_student_id: targetId,
+      p_section_id: params.section_id || params.sectionId || null,
+      p_status: targetStatus,
+      p_reason: params.reason || 'Manual correction'
+    });
+    if (error) throw error;
+    return data || { success: true, status: targetStatus, is_manual: true };
   },
 
   /**

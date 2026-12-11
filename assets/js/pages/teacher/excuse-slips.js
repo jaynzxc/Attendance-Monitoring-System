@@ -180,7 +180,8 @@ function renderSlipsTable() {
     const endDate = new Date(slip.end_date || slip.date_to).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const dateRange = `${startDate} - ${endDate}`;
 
-    const reasonCategory = slip.reason_category || 'Medical / Illness';
+    const reqTypeLabel = ({ excuse: 'Excuse', leave: 'Leave', official_business: 'OB' })[slip.request_type] || 'Excuse';
+    const reasonCategory = `[${reqTypeLabel}] ${slip.reason_category || 'Medical / Illness'}`;
     const reasonExcerpt = (slip.reason || '').length > 45 ? `${slip.reason.substring(0, 45)}...` : (slip.reason || '—');
 
     const status = slip.status || 'pending';
