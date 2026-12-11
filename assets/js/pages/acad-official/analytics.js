@@ -71,7 +71,7 @@ function trainPredictiveModel(logs) {
   const fitEl = document.getElementById('aiModelFit');
   const sampleEl = document.getElementById('aiSampleCount');
 
-  if (statusEl) statusEl.textContent = n > 0 ? 'Trained (OLS)' : 'Baseline Ready';
+  if (statusEl) statusEl.textContent = n > 0 ? 'Auto-Trained (OLS)' : 'Baseline Ready';
   if (forecastEl) forecastEl.textContent = `${forecastRate}%`;
   if (fitEl) fitEl.textContent = r2.toFixed(2);
   if (sampleEl) sampleEl.textContent = `${logs.length} logs (${n} day${n === 1 ? '' : 's'})`;
@@ -190,12 +190,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const btn = document.getElementById('btnTrainAiModel');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Training...';
+      btn.textContent = 'Refreshing...';
     }
     const res = trainPredictiveModel(logList);
     if (btn) {
       btn.disabled = false;
-      btn.textContent = 'Train & Run AI Model';
+      btn.textContent = 'Refresh AI Forecast';
     }
     showToast(`AI model trained on ${res.sampleCount} logs. Next-week forecast: ${res.forecastRate}% (R² = ${res.r2.toFixed(2)}).`, 'success');
   });
