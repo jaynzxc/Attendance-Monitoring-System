@@ -221,7 +221,9 @@ function pairTeacherLogsByDay(logs, fallbackDate) {
       return;
     }
     const tid = row.teacher_id || row.teacher?.id || row.id;
-    const dateKey = row.scanned_at ? row.scanned_at.slice(0, 10) : fallbackDate;
+    const dateKey = row.scanned_at
+      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(row.scanned_at))
+      : fallbackDate;
     const key = `${tid}__${dateKey}`;
     const existing = grouped.get(key) || {
       ...row,

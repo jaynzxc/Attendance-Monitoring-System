@@ -241,10 +241,10 @@ export const attendanceApi = {
         query = query.or('is_voided.is.null,is_voided.eq.false');
       }
       if (filters.dateFrom) {
-        query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
+        query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
       }
       if (filters.dateTo) {
-        query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+        query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
       }
 
       query = query
@@ -475,8 +475,8 @@ export const attendanceApi = {
         `)
         .eq('teacher_id', teacherId);
 
-      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
-      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
+      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
 
       const { data: logs, error: logsErr } = await query.order('scanned_at', { ascending: false });
       if (logsErr) throw logsErr;
@@ -564,7 +564,7 @@ export const attendanceApi = {
           .from('attendance_logs')
           .select('status')
           .eq('section_id', sec.id)
-          .gte('scanned_at', `${sevenDaysAgo}T00:00:00`);
+          .gte('scanned_at', `${sevenDaysAgo}T00:00:00+08:00`);
 
         if (sums && sums.length > 0) {
           const total = sums.length;
@@ -688,8 +688,8 @@ export const attendanceApi = {
         `)
         .eq('student_id', studentId);
 
-      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
-      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
+      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
       if (filters.scanMethod) query = query.eq('scan_method', filters.scanMethod.toLowerCase());
 
       const { data: logs, error: logsErr } = await query.order('scanned_at', { ascending: false });
@@ -953,8 +953,8 @@ export const attendanceApi = {
           device:scan_devices!device_id ( id, device_code, location )
         `)
         .eq('teacher_id', teacherId)
-        .gte('scanned_at', `${date}T00:00:00`)
-        .lte('scanned_at', `${date}T23:59:59`)
+        .gte('scanned_at', `${date}T00:00:00+08:00`)
+        .lte('scanned_at', `${date}T23:59:59+08:00`)
         .order('scanned_at', { ascending: false });
 
       if (error) throw error;
@@ -1011,8 +1011,8 @@ export const attendanceApi = {
           device:device_id ( id, device_code, location )
         `)
         .eq('student_id', studentId)
-        .gte('scanned_at', `${date}T00:00:00`)
-        .lte('scanned_at', `${date}T23:59:59`)
+        .gte('scanned_at', `${date}T00:00:00+08:00`)
+        .lte('scanned_at', `${date}T23:59:59+08:00`)
         .order('scanned_at', { ascending: false });
 
       if (error) throw error;
