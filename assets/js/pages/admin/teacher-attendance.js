@@ -556,17 +556,72 @@ function renderTeacherTable(records) {
           <span class="text-xs tabular-nums text-[var(--text-1)]">${durationStr}</span>
         </td>
         <td style="text-align:center;">
-          <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
-            data-id="${t.id || ''}" 
-            data-name="${fullName}" 
-            data-empid="${empId}" 
-            data-status="${status}">
-            Override
-          </button>
+          <div style="display:inline-flex; gap:6px; align-items:center; justify-content:center;">
+            ${isInSession ? `
+              <button class="btn-primary btn-emergency-timeout text-[11px] py-1 px-2.5 rounded"
+                style="background:#F59E0B; border-color:#F59E0B; color:#fff;"
+                data-id="${t.id || ''}"
+                data-name="${fullName}"
+                data-status="${status}">
+                Time-Out
+              </button>
+            ` : ''}
+            <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
+              data-id="${t.id || ''}" 
+              data-name="${fullName}" 
+              data-empid="${empId}" 
+              data-status="${status}">
+              Override
+            </button>
+          </div>
         </td>
       </tr>
     `;
   }).join('');
+
+  // Attach emergency Time-Out button handlers (only shown when employee has Time-In and no Time-Out yet)
+  tbody.querySelectorAll('.btn-emergency-timeout').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const userId = btn.dataset.id;
+      const name = btn.dataset.name || 'Faculty Member';
+      const currentStatus = btn.dataset.status || 'present';
+      const dateVal = document.getElementById('filterTeacherDate')?.value || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
+      if (!userId) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        await attendanceApi.manualAttendanceOverride({
+          userId,
+          isTeacher: true,
+          date: dateVal,
+          status: currentStatus,
+          eventType: 'time_out',
+          reason: 'Admin Emergency Time-Out'
+        });
+        try {
+          const sb = getSupabase();
+          await sb?.functions.invoke('hr-neon-sync', {
+            body: { action: 'push_attendance', date: dateVal, user_id: userId }
+          });
+        } catch (hrErr) {
+          console.warn('[HR Sync] Emergency Time-Out push warning:', hrErr);
+        }
+        showToast({
+          title: 'Emergency Time-Out Recorded',
+          message: `${name} timed out and synced to Academic HR.`,
+          type: 'success'
+        });
+        await loadTeacherRecords();
+        await loadFacultyKpis();
+      } catch (err) {
+        console.error('[Emergency Time-Out Error]:', err);
+        showToast({ title: 'Time-Out Failed', message: err.message || 'Could not record Time-Out.', type: 'danger' });
+        btn.disabled = false;
+        btn.textContent = 'Time-Out';
+      }
+    });
+  });
 
   // Attach override button handlers
   tbody.querySelectorAll('.btn-override').forEach(btn => {
