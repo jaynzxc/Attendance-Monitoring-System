@@ -532,29 +532,36 @@ serve(async (req: Request) => {
     const scanTimestampMs = scanDateObj.getTime();
 
     if (["teacher", "faculty", "non_teaching"].includes(userProfile.role)) {
-      // Check if teacher already has a Time-In for this session or today
+      // Check if teacher already has a Time-In today across any session (Time-In and Time-Out use separate sessions)
       let existingTeacherLog: any = null;
-      if (activeSession.id) {
-        const { data } = await supabase
-          .from("attendance_logs")
-          .select("id, status, scanned_at")
-          .eq("teacher_id", targetUserId)
-          .eq("session_id", activeSession.id)
-          .eq("event_type", "time_in")
-          .eq("is_voided", false)
+      const { data: todayTimeInLog } = await supabase
+        .from("attendance_logs")
+        .select("id, status, scanned_at")
+        .eq("teacher_id", targetUserId)
+        .gte("scanned_at", `${dateOnly}T00:00:00`)
+        .eq("event_type", "time_in")
+        .eq("is_voided", false)
+        .order("scanned_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      existingTeacherLog = todayTimeInLog;
+
+      // Fallback: check attendance_summary in case Time-In was recorded via Manual Override
+      if (!existingTeacherLog) {
+        const { data: todaySummary } = await supabase
+          .from("attendance_summary")
+          .select("id, status, time_in")
+          .eq("user_id", targetUserId)
+          .eq("summary_date", dateOnly)
+          .not("time_in", "is", null)
           .maybeSingle();
-        existingTeacherLog = data;
-      } else {
-        const { data } = await supabase
-          .from("attendance_logs")
-          .select("id, status, scanned_at")
-          .eq("teacher_id", targetUserId)
-          .gte("scanned_at", `${dateOnly}T00:00:00`)
-          .eq("event_type", "time_in")
-          .eq("is_voided", false)
-          .limit(1)
-          .maybeSingle();
-        existingTeacherLog = data;
+        if (todaySummary) {
+          existingTeacherLog = {
+            id: todaySummary.id,
+            status: todaySummary.status || "present",
+            scanned_at: todaySummary.time_in,
+          };
+        }
       }
 
       const explicitEvent = (payload.event_type || "").toLowerCase();

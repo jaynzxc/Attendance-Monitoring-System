@@ -374,8 +374,8 @@ async function processQrToken(rawQrString) {
     return;
   }
 
-  // Current attendance state for this session (allow new scan when a new session_id starts)
-  const sessionKey = parsedSessionId || token;
+  // Current attendance state for this session (separate key for time_in vs time_out)
+  const sessionKey = `${sessionType}:${parsedSessionId || token}`;
   const scannedSessionsKey = `ams_teacher_sessions_${nowDate.toISOString().split('T')[0]}`;
   let scannedSessions = [];
   try {

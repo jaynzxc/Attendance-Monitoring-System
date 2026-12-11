@@ -617,6 +617,11 @@ function initRealtimeSubscription() {
       });
       loadFacultyKpis();
       loadTeacherRecords();
+      // Re-fetch after 400ms so attendance_summary upsert from scan-ingest is committed
+      setTimeout(() => {
+        loadFacultyKpis();
+        loadTeacherRecords();
+      }, 400);
     }
   });
 }
@@ -899,7 +904,9 @@ function openQrSessionModal() {
     }
   }
 
-  // No active session — show the configuration form to start QR
+  // No active session — show the configuration form to start QR (default to Time-In)
+  const timeInQrBtn = document.querySelector('#qrSessionTypeGroup .qr-type-btn[data-type="time_in"]');
+  timeInQrBtn?.click();
   qrCard?.classList.remove('is-active-session');
   configSec?.classList.remove('hidden');
   activeSec?.classList.add('hidden');
@@ -1272,6 +1279,8 @@ async function closeAndRecordRfidSession() {
   if (qrModal) qrModal.classList.add('hidden');
   if (qrRotationInterval) clearInterval(qrRotationInterval);
   if (qrCountdownInterval) clearInterval(qrCountdownInterval);
+  await loadFacultyKpis();
+  await loadTeacherRecords();
 }
 
 /**
