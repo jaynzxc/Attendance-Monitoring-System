@@ -286,6 +286,21 @@ serve(async (req: Request) => {
 
       const personnelRows = [...byUser.values()];
 
+      // Resolve assigned section/room per teacher for Neon "AttendanceLog".room
+      const [{ data: tsRows }, { data: secRows }] = await Promise.all([
+        supabase.from("teacher_sections").select("teacher_id, subject, sections:section_id(name)"),
+        supabase.from("sections").select("name, advisor_teacher_id"),
+      ]);
+      const assignedRoomByUser = new Map<string, string>();
+      (secRows || []).forEach((s: any) => {
+        if (s.advisor_teacher_id && s.name) assignedRoomByUser.set(s.advisor_teacher_id, `Section ${s.name}`);
+      });
+      (tsRows || []).forEach((t: any) => {
+        if (t.teacher_id && t.sections?.name) {
+          assignedRoomByUser.set(t.teacher_id, `${t.sections.name} - ${t.subject || "Class"}`);
+        }
+      });
+
       // Load Neon Faculty + EmployeeRecord map for matching
       const facRes = await pool.query(`SELECT id, email FROM public."Faculty"`);
       const empRes = await pool.query(
@@ -356,7 +371,7 @@ serve(async (req: Request) => {
           minutesWorked = Math.max(0, Math.round((new Date(row.time_out).getTime() - new Date(row.time_in).getTime()) / 60000));
         }
 
-        let roomLabel = row.device?.location || row.device?.device_code || "AMS Gate / QR";
+        let roomLabel = row.device?.location || row.device?.device_code || assignedRoomByUser.get(row.user_id) || "AMS Gate / QR";
         let roomVerified = true;
         if (st === "absent") {
           roomLabel = "ABSENT - Missed Shift";
