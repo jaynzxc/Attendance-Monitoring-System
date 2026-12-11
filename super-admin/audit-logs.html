@@ -148,14 +148,23 @@
           </div>
         </div>
 
-        <section class="table-card">
-          <div style="padding:16px 18px; border-bottom:1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-            <input type="search" id="auditSearchInput" class="input-field" placeholder="Search action, table, or actor ID..." style="flex:1; min-width:220px;">
-            <select id="auditTableFilter" class="select-field" style="width:auto; min-width:160px;">
+        <!-- Filter & Search Toolbar -->
+        <div class="toolbar">
+          <div class="filter-group">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input type="search" id="auditSearchInput" class="input-field" placeholder="Search action, table, or actor ID...">
+            </div>
+
+            <select id="auditTableFilter" class="select-field">
               <option value="">All Tables</option>
             </select>
-            <span id="auditCountBadge" class="badge" style="background:var(--ch-100); color:var(--ch-900); font-weight:700;">0 Events</span>
           </div>
+
+          <span id="auditCountBadge" class="badge" style="background:var(--ch-100); color:var(--ch-900); font-weight:700;">0 Events</span>
+        </div>
+
+        <section class="table-card">
           <div class="table-responsive">
             <table class="data-table">
               <thead>
@@ -172,12 +181,12 @@
               </tbody>
             </table>
           </div>
-          <div id="auditPaginationBar" style="padding:12px 18px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <span id="pageInfoText" style="font-size:12px; color:var(--text-3);">Showing 0 records</span>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button type="button" id="prevPageBtn" class="btn-secondary" style="padding:4px 10px; font-size:12px;">&lt;</button>
-              <div id="pageNumbersContainer" style="display:flex; gap:4px; align-items:center;"></div>
-              <button type="button" id="nextPageBtn" class="btn-secondary" style="padding:4px 10px; font-size:12px;">&gt;</button>
+          <div id="auditPaginationBar" class="pagination-bar p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style="border-color: var(--border); color: var(--text-2);">
+            <div id="pageInfoText">Showing 0 records</div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="page-arrow-btn" id="prevPageBtn" aria-label="Previous Page">&lt;</button>
+              <div id="pageNumbersContainer" class="flex items-center gap-1"></div>
+              <button type="button" class="page-arrow-btn" id="nextPageBtn" aria-label="Next Page">&gt;</button>
             </div>
           </div>
         </section>
