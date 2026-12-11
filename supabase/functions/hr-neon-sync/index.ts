@@ -306,16 +306,45 @@ serve(async (req: Request) => {
       });
 
       let pushedCount = 0;
-      let skippedUnmatched = 0;
+      let createdEmployeesCount = 0;
 
       for (const row of personnelRows) {
         const emailKey = (row.user?.email || "").trim().toLowerCase();
         const empKey = (row.user?.employee_number || "").trim().toLowerCase();
-        const neonFacultyId = facIdByEmail.get(emailKey) || facIdByEmpNum.get(empKey);
+        if (!emailKey) continue;
 
+        let neonFacultyId = facIdByEmail.get(emailKey) || facIdByEmpNum.get(empKey);
+
+        // Auto-register AMS teacher/faculty/non_teaching into Neon "Faculty" + "EmployeeRecord" if not yet present
         if (!neonFacultyId) {
-          skippedUnmatched++;
-          continue;
+          const newFacId = `ams_fac_${crypto.randomUUID().replace(/-/g, "").slice(0, 17)}`;
+          const newEmpId = `ams_emp_${crypto.randomUUID().replace(/-/g, "").slice(0, 17)}`;
+          const firstName = (row.user?.first_name || "Faculty").trim();
+          const lastName = (row.user?.last_name || "Member").trim();
+          const fullName = `${firstName} ${lastName}`.trim();
+          const empNum = (row.user?.employee_number || `AMS-${newFacId.slice(-6).toUpperCase()}`).trim();
+          const roleType = (row.user?.role || "").toLowerCase() === "non_teaching" ? "STAFF" : "FACULTY";
+
+          await pool.query(
+            `INSERT INTO public."Faculty"
+               (id, email, password, name, department, "createdAt", "updatedAt", "isSuspended", "emailVerified", "identityVerified", "isOnboarded", "phoneVerified", "lastActive", "roleType")
+             VALUES
+               ($1, $2, 'ams_synced_account', $3, 'Academic Faculty', now(), now(), false, true, false, true, false, now(), $4)`,
+            [newFacId, emailKey, fullName, roleType]
+          );
+
+          await pool.query(
+            `INSERT INTO public."EmployeeRecord"
+               (id, "employeeNumber", "roleType", "firstName", "lastName", email, "employmentType", status, "facultyId", "createdAt", "updatedAt")
+             VALUES
+               ($1, $2, $3, $4, $5, $6, 'FULL_TIME', 'ACTIVE', $7, now(), now())`,
+            [newEmpId, empNum, roleType, firstName, lastName, emailKey, newFacId]
+          );
+
+          neonFacultyId = newFacId;
+          facIdByEmail.set(emailKey, newFacId);
+          facIdByEmpNum.set(empNum.toLowerCase(), newFacId);
+          createdEmployeesCount++;
         }
 
         const st = (row.status || "present").toLowerCase();
@@ -374,7 +403,8 @@ serve(async (req: Request) => {
         action: "push_attendance",
         date: targetDate,
         pushed_count: pushedCount,
-        skipped_unmatched: skippedUnmatched,
+        created_employees_count: createdEmployeesCount,
+        skipped_unmatched: 0,
       });
     } finally {
       await pool.end();
