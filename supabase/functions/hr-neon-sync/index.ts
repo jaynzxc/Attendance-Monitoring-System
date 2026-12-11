@@ -343,7 +343,11 @@ serve(async (req: Request) => {
       const { data: rawLogs } = await logsQuery;
       (rawLogs || []).forEach((l: any) => {
         if (!l.teacher_id) return;
-        const cur = byUser.get(l.teacher_id) || {
+        const existingSummary = byUser.get(l.teacher_id);
+        if (existingSummary && ["absent", "excused", "leave", "on_leave", "ob"].includes((existingSummary.status || "").toLowerCase())) {
+          return;
+        }
+        const cur = existingSummary || {
           user_id: l.teacher_id,
           summary_date: targetDate,
           time_in: null,
