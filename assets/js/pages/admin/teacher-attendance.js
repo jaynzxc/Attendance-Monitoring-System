@@ -70,7 +70,7 @@ window.addEventListener('beforeunload', () => {
 function initDateFilter() {
   const dateInput = document.getElementById('filterTeacherDate');
   if (dateInput) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
     dateInput.value = today;
     dateInput.addEventListener('change', () => {
       currentPage = 0;

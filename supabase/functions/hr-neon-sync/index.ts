@@ -91,7 +91,8 @@ serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "push_attendance").toLowerCase();
-    const targetDate = String(body.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const manilaToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const targetDate = String(body.date || manilaToday).slice(0, 10);
     const filterUserId = body.user_id ? String(body.user_id) : null;
 
     const pool = new Pool({
@@ -332,8 +333,8 @@ serve(async (req: Request) => {
           device:scan_devices!device_id ( device_code, location )
         `)
         .not("teacher_id", "is", null)
-        .gte("scanned_at", `${targetDate}T00:00:00`)
-        .lte("scanned_at", `${targetDate}T23:59:59`);
+        .gte("scanned_at", `${targetDate}T00:00:00+08:00`)
+        .lte("scanned_at", `${targetDate}T23:59:59+08:00`);
 
       if (filterUserId) {
         logsQuery = logsQuery.eq("teacher_id", filterUserId);
@@ -364,14 +365,10 @@ serve(async (req: Request) => {
       const personnelRows = [...byUser.values()];
 
       // Resolve assigned section/room per teacher for Neon "AttendanceLog".room
-      const [{ data: tsRows }, { data: secRows }] = await Promise.all([
-        supabase.from("teacher_sections").select("teacher_id, subject, sections:section_id(name)"),
-        supabase.from("sections").select("name, advisor_teacher_id"),
-      ]);
+      const { data: tsRows } = await supabase
+        .from("teacher_sections")
+        .select("teacher_id, subject, sections:section_id(name)");
       const assignedRoomByUser = new Map<string, string>();
-      (secRows || []).forEach((s: any) => {
-        if (s.advisor_teacher_id && s.name) assignedRoomByUser.set(s.advisor_teacher_id, `Section ${s.name}`);
-      });
       (tsRows || []).forEach((t: any) => {
         if (t.teacher_id && t.sections?.name) {
           assignedRoomByUser.set(t.teacher_id, `${t.sections.name} - ${t.subject || "Class"}`);

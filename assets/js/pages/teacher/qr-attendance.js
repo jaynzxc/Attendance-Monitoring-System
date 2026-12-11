@@ -33,6 +33,29 @@ let currentUser = null;
 const COOLDOWN_MS = 3500; // 3.5s double-scan throttle
 
 /**
+ * Returns YYYY-MM-DD in Philippine Time (Asia/Manila, UTC+8) so daily reset happens at 12:00 AM PH time.
+ */
+function getManilaDateStr(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(d);
+}
+
+/**
+ * Removes stale localStorage ingress/session keys from previous days.
+ */
+function clearStaleDailyStorage(today) {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if ((k.startsWith('ams_teacher_ingress_') && k !== `ams_teacher_ingress_${today}`) ||
+          (k.startsWith('ams_teacher_sessions_') && k !== `ams_teacher_sessions_${today}`)) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch (_) {}
+}
+
+/**
  * Formats a Date object to HH:MM AM/PM
  */
 function fmtTime(date) {
@@ -217,7 +240,8 @@ function appendScanLog(eventType, status, timeStr, method = 'QR') {
  * Loads today's existing attendance for the authenticated teacher
  */
 async function loadTodayAttendance() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getManilaDateStr();
+  clearStaleDailyStorage(today);
 
   // Set today's date badge
   const dateBadge = document.getElementById('todayDateBadge');
@@ -244,8 +268,8 @@ async function loadTodayAttendance() {
         .from('attendance_logs')
         .select('*')
         .eq('teacher_id', teacherId)
-        .gte('scanned_at', `${today}T00:00:00`)
-        .lte('scanned_at', `${today}T23:59:59`)
+        .gte('scanned_at', `${today}T00:00:00+08:00`)
+        .lte('scanned_at', `${today}T23:59:59+08:00`)
         .eq('is_voided', false)
         .order('scanned_at', { ascending: true });
 
@@ -284,7 +308,7 @@ async function loadTodayAttendance() {
  * Saves ingress record into local storage for resilient demonstration
  */
 function persistLocalIngress(eventType, status, timeStr) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getManilaDateStr();
   try {
     const key = `ams_teacher_ingress_${today}`;
     const stored = localStorage.getItem(key);
@@ -376,7 +400,7 @@ async function processQrToken(rawQrString) {
 
   // Current attendance state for this session (separate key for time_in vs time_out)
   const sessionKey = `${sessionType}:${parsedSessionId || token}`;
-  const scannedSessionsKey = `ams_teacher_sessions_${nowDate.toISOString().split('T')[0]}`;
+  const scannedSessionsKey = `ams_teacher_sessions_${getManilaDateStr(nowDate)}`;
   let scannedSessions = [];
   try {
     scannedSessions = JSON.parse(localStorage.getItem(scannedSessionsKey) || '[]');
@@ -609,10 +633,11 @@ function stopCamera() {
 /**
  * Resets today's demonstration attendance state
  */
-function handleResetDemoAttendance() {
-  const today = new Date().toISOString().split('T')[0];
+function resetDailyAttendanceUI() {
+  const today = getManilaDateStr();
   try {
     localStorage.removeItem(`ams_teacher_ingress_${today}`);
+    localStorage.removeItem(`ams_teacher_sessions_${today}`);
   } catch (e) {}
 
   todayLogs = [];
@@ -655,8 +680,27 @@ function handleResetDemoAttendance() {
   if (countBadge) {
     countBadge.textContent = '0 Scans';
   }
+}
 
+function handleResetDemoAttendance() {
+  resetDailyAttendanceUI();
   toast.show("Today's demo attendance reset. Ready for Time-In.", 'info');
+}
+
+/**
+ * Schedules automatic UI + date reset at 12:00 AM Asia/Manila midnight.
+ */
+function scheduleMidnightReset() {
+  const now = new Date();
+  const manilaNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
+  const nextMidnight = new Date(manilaNow);
+  nextMidnight.setHours(24, 0, 2, 0); // 12:00:02 AM next day
+  const msUntilMidnight = Math.max(5000, nextMidnight.getTime() - manilaNow.getTime());
+  setTimeout(async () => {
+    resetDailyAttendanceUI();
+    await loadTodayAttendance();
+    scheduleMidnightReset();
+  }, msUntilMidnight);
 }
 
 /**
@@ -667,6 +711,7 @@ async function init() {
   currentUser = await getCurrentUser();
 
   await loadTodayAttendance();
+  scheduleMidnightReset();
 
   // Button Listeners
   document.getElementById('btnStartCamera')?.addEventListener('click', startCamera);

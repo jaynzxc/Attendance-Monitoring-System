@@ -95,7 +95,7 @@ serve(async (req: Request) => {
 
     const normalizedScanMethod = (scan_method || "rfid").toLowerCase();
     const scanDateObj = new Date(scanned_at);
-    const dateOnly = scanDateObj.toISOString().split("T")[0];
+    const dateOnly = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(scanDateObj);
 
     // 3. Hardware Authentication / Staff Auth
     const deviceKeyHeader = req.headers.get("x-device-key");
@@ -538,7 +538,7 @@ serve(async (req: Request) => {
         .from("attendance_logs")
         .select("id, status, scanned_at")
         .eq("teacher_id", targetUserId)
-        .gte("scanned_at", `${dateOnly}T00:00:00`)
+        .gte("scanned_at", `${dateOnly}T00:00:00+08:00`)
         .eq("event_type", "time_in")
         .eq("is_voided", false)
         .order("scanned_at", { ascending: true })
@@ -705,11 +705,12 @@ serve(async (req: Request) => {
     // 13b. Side Effect: Push to Academic HR (Neon) for Faculty / Personnel (awaited so Deno doesn't cancel it)
     if (["teacher", "faculty", "non_teaching"].includes((userProfile.role || "").toLowerCase())) {
       try {
-        await fetch(`${supabaseUrl}/functions/v1/hr-neon-sync`, {
+        const hrSyncRes = await fetch(`${supabaseUrl}/functions/v1/hr-neon-sync`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${supabaseServiceKey}`,
+            apikey: supabaseServiceKey,
           },
           body: JSON.stringify({
             action: "push_attendance",
@@ -717,6 +718,10 @@ serve(async (req: Request) => {
             user_id: targetUserId,
           }),
         });
+        if (!hrSyncRes.ok) {
+          const errBody = await hrSyncRes.text().catch(() => "");
+          console.error(`[AMS Scan Ingest] hr-neon-sync HTTP ${hrSyncRes.status}:`, errBody);
+        }
       } catch (e) {
         console.warn("[AMS Scan Ingest] Academic HR sync warning:", e);
       }
