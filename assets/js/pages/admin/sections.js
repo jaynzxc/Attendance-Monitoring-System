@@ -917,16 +917,8 @@ async function openEditSectionModal(secId = null) {
   const initialProg = sec ? (sec.program_code || 'BSIT') : 'BSIT';
 
   const content = `
-    <div style="display:flex; flex-direction:column; gap:14px;">
-      <!-- Bestlink BCP Explainer Box -->
-      <div style="padding:10px 14px; background:var(--raised); border-radius:8px; border:1px solid var(--border); font-size:12px; color:var(--text-2); line-height:1.5;">
-        <strong style="color:var(--text-1);">Bestlink Section Numbering Rule:</strong><br>
-        • <strong>Section Code:</strong> Pure 5-digit number <code>[Year][Sem][Sequence]</code> (e.g. <code>11001</code>, <code>21001</code>, <code>31001</code>, <code>41001</code>).<br>
-        • <strong>Combined Program &amp; Section:</strong> Formats as <strong><code>${initialProg || 'BSIT'} - 41001</code></strong>.<br>
-        • <strong>Year Level:</strong> Independent academic standing (e.g. 4th Year) distinct from section code.
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
           <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Program Code</label>
           <input type="text" id="secProgram" class="input-field" style="width:100%;" placeholder="e.g. BSIT, BSIS" value="${initialProg}">
@@ -942,7 +934,7 @@ async function openEditSectionModal(secId = null) {
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
           <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Semester</label>
           <select id="secSem" class="select-field" style="width:100%;">
@@ -957,29 +949,30 @@ async function openEditSectionModal(secId = null) {
         </div>
       </div>
 
-      <div>
-        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Section Code (5-Digit Format)</label>
-        <input type="text" id="secName" class="input-field" style="width:100%; font-family:monospace; font-weight:700;" placeholder="e.g. 11001, 21001, 31001, 41001" value="${sec ? sec.name : '11001'}">
-        <div id="bcpLiveHelper" style="font-size:11px; color:var(--ch-500); margin-top:4px; font-weight:600;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Section Code (5-Digit)</label>
+          <input type="text" id="secName" class="input-field" style="width:100%; font-family:monospace; font-weight:700;" placeholder="e.g. 11001, 41001" value="${sec ? sec.name : '11001'}">
+          <div id="bcpLiveHelper" style="font-size:10.5px; color:var(--ch-500); margin-top:3px; font-weight:600;"></div>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Faculty / Advisor</label>
+          <select id="secAdvisor" class="select-field" style="width:100%;">
+            <option value="">None / Unassigned</option>
+            ${teacherOptions}
+          </select>
+        </div>
       </div>
 
-      <div>
-        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Faculty / Advisory Teacher</label>
-        <select id="secAdvisor" class="select-field" style="width:100%;">
-          <option value="">None / Unassigned</option>
-          ${teacherOptions}
-        </select>
-      </div>
-
-      <div style="padding-top:10px; border-top:1px solid var(--border);">
-        <div style="font-size:12px; font-weight:700; color:var(--text-1); margin-bottom:8px;">Class Schedule &amp; Time (Syncs to Academic HR)</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+      <div style="padding-top:8px; border-top:1px solid var(--border);">
+        <div style="font-size:12px; font-weight:700; color:var(--text-1); margin-bottom:6px;">Class Schedule &amp; Time (Syncs to Academic HR)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Subject</label>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Subject</label>
             <input type="text" id="secSubject" class="input-field" style="width:100%;" placeholder="e.g. Capstone Project" value="Class Lecture">
           </div>
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Day</label>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Day</label>
             <select id="secDay" class="select-field" style="width:100%;">
               <option value="Monday">Monday</option>
               <option value="Tuesday">Tuesday</option>
@@ -990,24 +983,22 @@ async function openEditSectionModal(secId = null) {
             </select>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px;">
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Start Time</label>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Start Time</label>
             <input type="time" id="secStartTime" class="input-field" style="width:100%;" value="08:00">
           </div>
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">End Time</label>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">End Time</label>
             <input type="time" id="secEndTime" class="input-field" style="width:100%;" value="10:00">
           </div>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Building (Optional)</label>
-            <input type="text" id="secBuilding" class="input-field" style="width:100%;" placeholder="e.g. Main Building">
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Building</label>
+            <input type="text" id="secBuilding" class="input-field" style="width:100%;" placeholder="Main Bldg">
           </div>
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Room (Optional)</label>
-            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="e.g. Room 301">
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Room</label>
+            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="Room 301">
           </div>
         </div>
       </div>
