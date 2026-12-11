@@ -1248,7 +1248,7 @@ async function initClassScheduleForm() {
       console.error('[ClassSchedule Sync Error]:', err);
       toast.show('Schedule sync failed: ' + (err.message || 'Error'), 'error');
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Assign & Sync Schedule'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Assign & Sync'; }
     }
   });
 }
