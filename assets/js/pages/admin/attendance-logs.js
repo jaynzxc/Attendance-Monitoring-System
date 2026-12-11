@@ -11,6 +11,7 @@ import { getSupabase } from '../../lib/supabaseClient.js';
 import { renderNumberedPagination } from '../../components/pagination.js';
 import { openExportModal } from '../../components/exportModal.js';
 import { Modal } from '../../components/modal.js';
+import { subscribeToAttendanceLogs } from '../../lib/realtime.js';
 
 let currentPage = 0;
 const pageSize = 15;
@@ -56,12 +57,15 @@ function renderLogs(logs) {
   }
 
   tbody.innerHTML = logs.map(log => {
-    const student = log.student || {};
-    const studentName = `${student.first_name || ''} ${student.last_name || ''}`.trim() || 'Unknown Student';
-    const studentNumber = student.student_number || '—';
-    const rawSec = log.section?.name || '31001';
+    const person = log.student || log.teacher || {};
+    const isFaculty = !log.student && !!log.teacher;
+    const studentName = `${person.first_name || ''} ${person.last_name || ''}`.trim() || (isFaculty ? 'Faculty Member' : 'Unknown Student');
+    const studentNumber = person.student_number || person.employee_number || '—';
+    const rawSec = log.section?.name || '';
     const secProg = log.section?.program_code || (rawSec.startsWith('2') ? 'BSIS' : 'BSIT');
-    const sectionName = formatProgramSection ? formatProgramSection(secProg, rawSec) : `${secProg} - ${rawSec}`;
+    const sectionName = rawSec
+      ? (formatProgramSection ? formatProgramSection(secProg, rawSec) : `${secProg} - ${rawSec}`)
+      : (isFaculty ? 'Faculty / Staff Station' : 'Unassigned');
     const isVoided = !!log.is_voided;
     const status = (log.status || (isVoided ? 'absent' : 'present')).toLowerCase();
     const eventType = (log.event_type || 'time_in') === 'time_in' ? 'Time-In' : 'Time-Out';
@@ -97,10 +101,10 @@ function renderLogs(logs) {
         <div style="display:flex; flex-direction:column; gap:2px;">
           <span class="badge" style="background:rgba(16, 185, 129, 0.12); color:var(--present); border:1px solid rgba(16, 185, 129, 0.28); font-size:11px; font-weight:700; width:fit-content; display:inline-flex; align-items:center; gap:4px;">
             <svg style="width:11px; height:11px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
-            Verified by Teacher
+            ${isFaculty ? 'Verified Ingress' : 'Verified by Teacher'}
           </span>
           <div style="font-size:10.5px; color:var(--text-3); font-weight:500;">
-            ${log.verified_by_name || 'Prof. Ricardo Santos'} · Roll Call confirmed
+            ${isFaculty ? 'Campus Faculty / Staff Station' : `${log.verified_by_name || 'Prof. Ricardo Santos'} · Roll Call confirmed`}
           </div>
         </div>
       `;
@@ -146,15 +150,18 @@ function renderLogs(logs) {
  * Opens modal with complete audit provenance and allows admin/teacher to toggle void / verify
  */
 function openAuditTrailModal(log) {
-  const student = log.student || {};
-  const studentName = `${student.first_name || ''} ${student.last_name || ''}`.trim() || 'Unknown Student';
-  const studentNumber = student.student_number || '—';
-  const rawSec = log.section?.name || '31001';
+  const person = log.student || log.teacher || {};
+  const isFaculty = !log.student && !!log.teacher;
+  const studentName = `${person.first_name || ''} ${person.last_name || ''}`.trim() || (isFaculty ? 'Faculty Member' : 'Unknown Student');
+  const studentNumber = person.student_number || person.employee_number || '—';
+  const rawSec = log.section?.name || '';
   const sectionProg = log.section?.program_code || (rawSec.startsWith('2') ? 'BSIS' : 'BSIT');
-  const sectionName = formatProgramSection ? formatProgramSection(sectionProg, rawSec) : `${sectionProg} - ${rawSec}`;
+  const sectionName = rawSec
+    ? (formatProgramSection ? formatProgramSection(sectionProg, rawSec) : `${sectionProg} - ${rawSec}`)
+    : (isFaculty ? 'Faculty / Staff Station' : 'Unassigned');
   const isVoided = !!log.is_voided;
   const status = (log.status || (isVoided ? 'absent' : 'present')).toLowerCase();
-  const initials = `${(student.first_name || 'S')[0] || ''}${(student.last_name || '')[0] || ''}`.toUpperCase();
+  const initials = `${(person.first_name || 'U')[0] || ''}${(person.last_name || '')[0] || ''}`.toUpperCase();
   const reviewerTeacher = log.voided_by_name || log.verified_by_name || 'Prof. Ricardo Santos';
   const deviceLocation = log.device?.location || 'Main Gate Turnstile A';
   const deviceCode = log.device?.device_code || 'GATE-01-ESP32';
@@ -329,7 +336,6 @@ async function loadLogs() {
   const search = document.getElementById('searchStudent')?.value.trim().toLowerCase() || '';
 
   const { data, count } = await attendanceApi.getAttendanceLogs({
-    role: 'student',
     sectionId,
     status,
     scanMethod,
@@ -345,9 +351,9 @@ async function loadLogs() {
   let filtered = currentLogs;
   if (search) {
     filtered = currentLogs.filter(item => {
-      const student = item.student || {};
-      const name = `${student.first_name || ''} ${student.last_name || ''}`.toLowerCase();
-      const num = (student.student_number || '').toLowerCase();
+      const person = item.student || item.teacher || {};
+      const name = `${person.first_name || ''} ${person.last_name || ''}`.toLowerCase();
+      const num = (person.student_number || person.employee_number || '').toLowerCase();
       return name.includes(search) || num.includes(search);
     });
   }
@@ -384,12 +390,12 @@ function exportToCsv() {
     return;
   }
 
-  const headers = ['Timestamp', 'Student Number', 'Student Name', 'Section', 'Event', 'Status', 'Method', 'Audit'];
+  const headers = ['Timestamp', 'ID Number', 'Full Name', 'Section / Station', 'Event', 'Status', 'Method', 'Audit'];
   const rows = currentLogs.map(log => {
-    const student = log.student || {};
-    const studentNumber = student.student_number || '';
-    const studentName = `${student.first_name || ''} ${student.last_name || ''}`.trim();
-    const sectionName = log.section?.name || '';
+    const person = log.student || log.teacher || {};
+    const studentNumber = person.student_number || person.employee_number || '';
+    const studentName = `${person.first_name || ''} ${person.last_name || ''}`.trim();
+    const sectionName = log.section?.name || (log.teacher ? 'Faculty / Staff Station' : '');
     return [
       new Date(log.scanned_at).toLocaleString(),
       studentNumber,
@@ -514,8 +520,11 @@ async function init() {
   // Action buttons
   document.getElementById('btnExportCsv')?.addEventListener('click', exportToCsv);
 
-  // Initial load
+  // Initial load & live Realtime updates
   loadLogs();
+  subscribeToAttendanceLogs(() => {
+    loadLogs();
+  });
 }
 
 if (document.readyState === 'loading') {
