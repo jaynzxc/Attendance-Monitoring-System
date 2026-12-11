@@ -20,6 +20,7 @@ import { requireRole } from '../../lib/rbac-guard.js';
 import { toast } from '../../components/toast.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
 import { getCurrentUser } from '../../lib/auth.js';
+import { attendanceApi } from '../../api/attendanceApi.js';
 
 let videoStream = null;
 let scanInterval = null;
@@ -30,6 +31,29 @@ let todayLogs = [];
 let currentUser = null;
 
 const COOLDOWN_MS = 3500; // 3.5s double-scan throttle
+
+/**
+ * Returns YYYY-MM-DD in Philippine Time (Asia/Manila, UTC+8) so daily reset happens at 12:00 AM PH time.
+ */
+function getManilaDateStr(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(d);
+}
+
+/**
+ * Removes stale localStorage ingress/session keys from previous days.
+ */
+function clearStaleDailyStorage(today) {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if ((k.startsWith('ams_teacher_ingress_') && k !== `ams_teacher_ingress_${today}`) ||
+          (k.startsWith('ams_teacher_sessions_') && k !== `ams_teacher_sessions_${today}`)) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch (_) {}
+}
 
 /**
  * Formats a Date object to HH:MM AM/PM
@@ -216,7 +240,8 @@ function appendScanLog(eventType, status, timeStr, method = 'QR') {
  * Loads today's existing attendance for the authenticated teacher
  */
 async function loadTodayAttendance() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getManilaDateStr();
+  clearStaleDailyStorage(today);
 
   // Set today's date badge
   const dateBadge = document.getElementById('todayDateBadge');
@@ -232,8 +257,8 @@ async function loadTodayAttendance() {
 
   // 1. Query Supabase for real attendance logs if available
   const sb = getSupabase();
-  const user = currentUser || getCurrentUser();
-  const teacherId = user?.id || 't0000000-0000-0000-0000-000000000001';
+  const user = currentUser || (await getCurrentUser());
+  const teacherId = user?.id;
 
   let loadedRealData = false;
 
@@ -243,8 +268,8 @@ async function loadTodayAttendance() {
         .from('attendance_logs')
         .select('*')
         .eq('teacher_id', teacherId)
-        .gte('scanned_at', `${today}T00:00:00`)
-        .lte('scanned_at', `${today}T23:59:59`)
+        .gte('scanned_at', `${today}T00:00:00+08:00`)
+        .lte('scanned_at', `${today}T23:59:59+08:00`)
         .eq('is_voided', false)
         .order('scanned_at', { ascending: true });
 
@@ -283,7 +308,7 @@ async function loadTodayAttendance() {
  * Saves ingress record into local storage for resilient demonstration
  */
 function persistLocalIngress(eventType, status, timeStr) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getManilaDateStr();
   try {
     const key = `ams_teacher_ingress_${today}`;
     const stored = localStorage.getItem(key);
@@ -313,6 +338,7 @@ async function processQrToken(rawQrString) {
 
   // ── STEP 1: VALIDATE AND RESOLVE ADMIN QR PAYLOAD ──────────────────────────
   let token = null;
+  let parsedSessionId = null;
   let sessionType = null;
   let isAuthorizedAdminPass = false;
 
@@ -321,6 +347,7 @@ async function processQrToken(rawQrString) {
     const parsed = JSON.parse(rawQrString);
     if (parsed && (parsed.ams_auth === 'bcp_ams_admin_station' || parsed.session_type)) {
       token = parsed.token || parsed.session_id;
+      parsedSessionId = parsed.session_id || null;
       sessionType = parsed.session_type; // 'time_in' or 'time_out'
       isAuthorizedAdminPass = true;
     }
@@ -371,91 +398,104 @@ async function processQrToken(rawQrString) {
     return;
   }
 
-  // Current attendance state of this teacher today
-  const hasTimeIn = document.getElementById('timeInValue')?.textContent !== '--:-- --';
-  const hasTimeOut = document.getElementById('timeOutValue')?.textContent !== '--:-- --';
+  // Current attendance state for this session (separate key for time_in vs time_out)
+  const sessionKey = `${sessionType}:${parsedSessionId || token}`;
+  const scannedSessionsKey = `ams_teacher_sessions_${getManilaDateStr(nowDate)}`;
+  let scannedSessions = [];
+  try {
+    scannedSessions = JSON.parse(localStorage.getItem(scannedSessionsKey) || '[]');
+  } catch (_) {}
 
-  // ── RULE 2: VALIDATE TIME-IN PASS ──────────────────────────────────────────
-  if (sessionType === 'time_in') {
-    if (hasTimeIn) {
-      // Teacher already timed in -> REJECT, zero count!
-      playAudioFeedback('error');
-      flashResult(false, 'Time-In Error', 'Already timed in today. Cannot duplicate Time-In count.');
-      toast.show('Time-In Error: You have already recorded your Time-In for today.', 'warning');
-      setTimeout(() => { isProcessingScan = false; }, 1600);
-      return;
-    }
+  if (sessionKey && scannedSessions.includes(sessionKey)) {
+    playAudioFeedback('error');
+    flashResult(false, 'Already Scanned', 'You already scanned this active session.');
+    toast.show('Already scanned for this session.', 'warning');
+    setTimeout(() => { isProcessingScan = false; }, 1600);
+    return;
+  }
 
-    // Valid Time-In!
-    const isLate = (nowDate.getHours() > 8 || (nowDate.getHours() === 8 && nowDate.getMinutes() > 0));
+  // ── RULE 2: PROCESS TIME-IN OR TIME-OUT VIA scan-ingest EDGE FUNCTION ──────
+  if (sessionType === 'time_in' || sessionType === 'time_out') {
+    const isLate = sessionType === 'time_in' && (nowDate.getHours() > 8 || (nowDate.getHours() === 8 && nowDate.getMinutes() > 0));
     const status = isLate ? 'late' : 'present';
 
-    // Persist and update UI
-    persistLocalIngress('time_in', status, timeStr);
-    updateStatusBanner('time_in', timeStr, status);
-    appendScanLog('time_in', status, timeStr, 'QR');
-
-    // Notify Admin Station live feed
-    try {
-      localStorage.setItem('ams_faculty_scan_event', JSON.stringify({
-        teacher: currentUser || { first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001' },
-        event_type: 'time_in',
-        status,
-        time: timeStr,
-        token,
-        timestamp: Date.now()
-      }));
-    } catch (e) {}
-
-    // Audio & Visual confirmation
-    playAudioFeedback('success');
-    flashResult(true, 'Time-In Recorded', `${status === 'late' ? 'Late' : 'Present'} at ${timeStr}`);
-    toast.show(`Time-In recorded — ${status === 'late' ? 'Late' : 'Present'} (${timeStr})`, 'success');
-
-  // ── RULE 3: VALIDATE TIME-OUT PASS ─────────────────────────────────────────
-  } else if (sessionType === 'time_out') {
-    if (!hasTimeIn) {
-      // Cannot Time-Out without prior Time-In -> REJECT, zero count!
+    const sb = getSupabase();
+    if (!sb) {
       playAudioFeedback('error');
-      flashResult(false, 'Time-Out Error', 'Cannot record Time-Out without prior Time-In record.');
-      toast.show('Time-Out Error: Please record Time-In before attempting Time-Out.', 'warning');
+      flashResult(false, 'Connection Error', 'Supabase client unavailable.');
+      toast.show('Database connection unavailable.', 'error');
       setTimeout(() => { isProcessingScan = false; }, 1600);
       return;
     }
 
-    if (hasTimeOut) {
-      // Already timed out -> REJECT, zero count!
-      playAudioFeedback('error');
-      flashResult(false, 'Time-Out Error', 'Already timed out today. Attendance complete.');
-      toast.show('Time-Out Error: You have already completed your Time-Out for today.', 'warning');
-      setTimeout(() => { isProcessingScan = false; }, 1600);
-      return;
-    }
-
-    // Valid Time-Out!
-    const status = 'present';
-
-    // Persist and update UI
-    persistLocalIngress('time_out', status, timeStr);
-    updateStatusBanner('time_out', timeStr, status);
-    appendScanLog('time_out', status, timeStr, 'QR');
-
-    // Notify Admin Station live feed
     try {
-      localStorage.setItem('ams_faculty_scan_event', JSON.stringify({
-        teacher: currentUser || { first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001' },
-        event_type: 'time_out',
-        status,
-        time: timeStr,
-        token,
-        timestamp: Date.now()
-      }));
-    } catch (e) {}
+      const { data: ingestData, error: ingestErr } = await sb.functions.invoke('scan-ingest', {
+        body: {
+          ams_auth: 'bcp_ams_admin_station',
+          scan_method: 'qr',
+          session_id: parsedSessionId,
+          session_token: token,
+          event_type: sessionType,
+          scanned_at: nowDate.toISOString()
+        }
+      });
 
-    // Audio & Visual confirmation
-    playAudioFeedback('success');
-    flashResult(true, 'Time-Out Recorded', `Duty Completed at ${timeStr}`);
-    toast.show(`Time-Out recorded — Duty Completed (${timeStr})`, 'success');
+      if (ingestErr || ingestData?.error) {
+        let errMsg = ingestData?.message || ingestErr?.message || 'Scan rejected by server.';
+        try {
+          if (ingestErr?.context) {
+            const errJson = await ingestErr.context.json();
+            if (errJson?.message) errMsg = errJson.message;
+          }
+        } catch (_) {}
+        playAudioFeedback('error');
+        flashResult(false, 'Scan Rejected', errMsg);
+        toast.show(errMsg, 'warning');
+        setTimeout(() => { isProcessingScan = false; }, 1800);
+        return;
+      }
+
+      if (sessionKey) {
+        scannedSessions.push(sessionKey);
+        try { localStorage.setItem(scannedSessionsKey, JSON.stringify(scannedSessions)); } catch (_) {}
+      }
+
+      const finalStatus = ingestData?.status || status;
+      const finalEvent = ingestData?.event_type || sessionType;
+      persistLocalIngress(finalEvent, finalStatus, timeStr);
+      updateStatusBanner(finalEvent, timeStr, finalStatus);
+      appendScanLog(finalEvent, finalStatus, timeStr, 'QR');
+
+      try {
+        localStorage.setItem('ams_faculty_scan_event', JSON.stringify({
+          teacher: currentUser || { first_name: 'Faculty', last_name: 'Member', employee_number: '' },
+          event_type: finalEvent,
+          status: finalStatus,
+          time: timeStr,
+          token,
+          timestamp: Date.now()
+        }));
+      } catch (e) {}
+
+      playAudioFeedback('success');
+      flashResult(
+        true,
+        finalEvent === 'time_out' ? 'Time-Out Recorded' : 'Time-In Recorded',
+        `${finalStatus.toUpperCase()} at ${timeStr}`
+      );
+      toast.show(
+        `${finalEvent === 'time_out' ? 'Time-Out' : 'Time-In'} recorded — ${finalStatus.toUpperCase()} (${timeStr})`,
+        'success'
+      );
+
+      // Auto-close camera after a valid scan
+      stopCamera();
+    } catch (err) {
+      console.error('[QR Attendance] scan-ingest error:', err);
+      playAudioFeedback('error');
+      flashResult(false, 'Scan Failed', err.message || 'Network error.');
+      toast.show(err.message || 'Failed to record attendance.', 'error');
+    }
 
   } else {
     // Unrecognized session type -> REJECT
@@ -475,20 +515,41 @@ async function processQrToken(rawQrString) {
 function startScanLoop() {
   const video = document.getElementById('cameraVideo');
   const canvas = document.getElementById('scanCanvas');
-  if (!video || !canvas || !window.jsQR) return;
+  if (!video || !canvas) return;
 
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const detector = ('BarcodeDetector' in window)
+    ? new window.BarcodeDetector({ formats: ['qr_code'] })
+    : null;
 
-  scanInterval = setInterval(() => {
-    if (video.readyState !== video.HAVE_ENOUGH_DATA || isProcessingScan) return;
+  if (scanInterval) clearInterval(scanInterval);
+  scanInterval = setInterval(async () => {
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight || isProcessingScan) return;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // 1. Try native hardware BarcodeDetector first (instant on Android Chrome)
+    if (detector) {
+      try {
+        const barcodes = await detector.detect(video);
+        if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+          const cleanToken = barcodes[0].rawValue.trim();
+          if (cleanToken) {
+            processQrToken(cleanToken);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Fallback to jsQR downscaled to max 640px for fast & accurate decoding
+    if (!window.jsQR) return;
+    const scale = Math.min(1, 640 / video.videoWidth);
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const code = window.jsQR(imageData.data, imageData.width, imageData.height, {
-      inversionAttempts: 'dontInvert'
+      inversionAttempts: 'attemptBoth'
     });
 
     if (code && code.data) {
@@ -497,7 +558,7 @@ function startScanLoop() {
         processQrToken(cleanToken);
       }
     }
-  }, 160);
+  }, 180);
 }
 
 /**
@@ -515,7 +576,10 @@ async function startCamera() {
       video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
     });
 
+    video.setAttribute('playsinline', 'true');
+    video.muted = true;
     video.srcObject = videoStream;
+    await video.play().catch(() => {});
 
     if (placeholder) placeholder.style.display = 'none';
     if (video) video.style.display = 'block';
@@ -523,7 +587,11 @@ async function startCamera() {
     if (btnStart) btnStart.disabled = true;
     if (btnStop) btnStop.disabled = false;
 
-    video.addEventListener('loadedmetadata', startScanLoop, { once: true });
+    if (video.readyState >= 2) {
+      startScanLoop();
+    } else {
+      video.addEventListener('loadedmetadata', startScanLoop, { once: true });
+    }
     toast.show('Camera active. Point at the Admin QR code.', 'info');
   } catch (err) {
     console.error('[QR Attendance] Camera error:', err);
@@ -565,10 +633,11 @@ function stopCamera() {
 /**
  * Resets today's demonstration attendance state
  */
-function handleResetDemoAttendance() {
-  const today = new Date().toISOString().split('T')[0];
+function resetDailyAttendanceUI() {
+  const today = getManilaDateStr();
   try {
     localStorage.removeItem(`ams_teacher_ingress_${today}`);
+    localStorage.removeItem(`ams_teacher_sessions_${today}`);
   } catch (e) {}
 
   todayLogs = [];
@@ -611,8 +680,27 @@ function handleResetDemoAttendance() {
   if (countBadge) {
     countBadge.textContent = '0 Scans';
   }
+}
 
+function handleResetDemoAttendance() {
+  resetDailyAttendanceUI();
   toast.show("Today's demo attendance reset. Ready for Time-In.", 'info');
+}
+
+/**
+ * Schedules automatic UI + date reset at 12:00 AM Asia/Manila midnight.
+ */
+function scheduleMidnightReset() {
+  const now = new Date();
+  const manilaNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
+  const nextMidnight = new Date(manilaNow);
+  nextMidnight.setHours(24, 0, 2, 0); // 12:00:02 AM next day
+  const msUntilMidnight = Math.max(5000, nextMidnight.getTime() - manilaNow.getTime());
+  setTimeout(async () => {
+    resetDailyAttendanceUI();
+    await loadTodayAttendance();
+    scheduleMidnightReset();
+  }, msUntilMidnight);
 }
 
 /**
@@ -620,9 +708,10 @@ function handleResetDemoAttendance() {
  */
 async function init() {
   await requireRole(['teacher']);
-  currentUser = getCurrentUser();
+  currentUser = await getCurrentUser();
 
   await loadTodayAttendance();
+  scheduleMidnightReset();
 
   // Button Listeners
   document.getElementById('btnStartCamera')?.addEventListener('click', startCamera);

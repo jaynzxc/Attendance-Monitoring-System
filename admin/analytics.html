@@ -89,10 +89,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
           Reports
         </a>
-        <a href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-          Settings
-        </a>
       </nav>
 
       <div class="sidebar-foot">
@@ -195,6 +191,41 @@
             <div style="position:relative; height:260px; width:100%; margin-top:auto;">
               <canvas id="programBarChart"></canvas>
             </div>
+          </div>
+        </div>
+
+
+        <!-- Predictive AI Attendance Forecasting -->
+        <div class="card" style="margin-bottom:24px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+            <div>
+              <h3 style="margin:0 0 2px;">Predictive Attendance AI (OLS Regression Forecast)</h3>
+              <div class="sub" style="margin:0;">Automatically trains on live scan logs to forecast next-week attendance rate</div>
+            </div>
+            <button type="button" id="btnTrainAiModel" class="btn-primary" style="padding:8px 14px; font-size:12.5px;">
+              Train &amp; Run AI Model
+            </button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:16px;">
+            <div style="padding:12px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-3); font-weight:600; text-transform:uppercase;">Model Status</div>
+              <div id="aiModelStatus" class="tabular-nums" style="font-size:15px; font-weight:700; color:var(--text-1); margin-top:4px;">Ready</div>
+            </div>
+            <div style="padding:12px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-3); font-weight:600; text-transform:uppercase;">Next-Week Forecast</div>
+              <div id="aiForecastRate" class="tabular-nums" style="font-size:15px; font-weight:700; color:var(--accent); margin-top:4px;">--%</div>
+            </div>
+            <div style="padding:12px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-3); font-weight:600; text-transform:uppercase;">Model Fit (R²)</div>
+              <div id="aiModelFit" class="tabular-nums" style="font-size:15px; font-weight:700; color:var(--present); margin-top:4px;">--</div>
+            </div>
+            <div style="padding:12px; border-radius:10px; background:var(--raised); border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-3); font-weight:600; text-transform:uppercase;">Training Samples</div>
+              <div id="aiSampleCount" class="tabular-nums" style="font-size:15px; font-weight:700; color:var(--text-1); margin-top:4px;">0 logs</div>
+            </div>
+          </div>
+          <div style="position:relative; height:220px; width:100%;">
+            <canvas id="aiForecastChart"></canvas>
           </div>
         </div>
 

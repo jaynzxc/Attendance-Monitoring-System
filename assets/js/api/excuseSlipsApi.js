@@ -10,7 +10,7 @@ export const excuseSlipsApi = {
   /**
    * Fetches excuse slips with optional status and section filtering
    */
-  async getExcuseSlips({ status = null, sectionId = null, studentId = null } = {}) {
+  async getExcuseSlips({ status = null, sectionId = null, studentId = null, requestType = null } = {}) {
     const sb = getSupabase();
     if (!sb) return [];
 
@@ -21,6 +21,7 @@ export const excuseSlipsApi = {
           id,
           student_id,
           section_id,
+          request_type,
           date_from,
           date_to,
           reason,
@@ -29,7 +30,7 @@ export const excuseSlipsApi = {
           reviewed_by,
           reviewed_at,
           created_at,
-          student:users!student_id ( id, first_name, last_name, student_number ),
+          student:users!student_id ( id, first_name, last_name, student_number, employee_number, role ),
           section:sections!section_id ( id, name )
         `);
 
@@ -41,6 +42,9 @@ export const excuseSlipsApi = {
       }
       if (studentId) {
         query = query.eq('student_id', studentId);
+      }
+      if (requestType && requestType !== 'all') {
+        query = query.eq('request_type', requestType);
       }
 
       query = query.order('created_at', { ascending: false });
@@ -60,6 +64,7 @@ export const excuseSlipsApi = {
 
         return {
           ...row,
+          request_type: row.request_type || 'excuse',
           start_date: row.date_from,
           end_date: row.date_to,
           submitted_at: row.created_at,
@@ -146,13 +151,14 @@ export const excuseSlipsApi = {
    * @param {string} params.dateTo
    * @param {File} [params.file]
    */
-  async submitExcuseSlip({ studentId, sectionId, reasonCategory, reason, dateFrom, dateTo, file = null }) {
+  async submitExcuseSlip({ studentId, sectionId = null, requestType = 'excuse', reasonCategory, reason, dateFrom, dateTo, file = null }) {
     const sb = getSupabase();
     if (!sb) {
       return {
         id: 'mock-slip-' + Date.now(),
         student_id: studentId,
         section_id: sectionId,
+        request_type: requestType,
         reason_category: reasonCategory,
         reason: reason,
         start_date: dateFrom,
@@ -183,17 +189,20 @@ export const excuseSlipsApi = {
       }
     }
 
+    const payload = {
+      student_id: studentId,
+      section_id: sectionId || null,
+      request_type: requestType || 'excuse',
+      date_from: dateFrom,
+      date_to: dateTo,
+      reason: reasonCategory ? `[${reasonCategory}] ${reason}` : reason,
+      attachment_url: attachmentPath,
+      status: 'pending'
+    };
+
     const { data, error } = await sb
       .from('excuse_slips')
-      .insert([{
-        student_id: studentId,
-        section_id: sectionId,
-        date_from: dateFrom,
-        date_to: dateTo,
-        reason: reasonCategory ? `[${reasonCategory}] ${reason}` : reason,
-        attachment_url: attachmentPath,
-        status: 'pending'
-      }])
+      .insert([payload])
       .select()
       .single();
 

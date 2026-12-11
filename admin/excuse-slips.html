@@ -134,10 +134,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
           Reports
         </a>
-        <a href="settings.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-          Settings
-        </a>
       </nav>
 
       <div class="sidebar-foot">
@@ -213,6 +209,13 @@
               <option value="rejected">Rejected</option>
             </select>
 
+            <select id="filterSlipType" class="select-field">
+              <option value="">All Types</option>
+              <option value="excuse">Excuse Slip</option>
+              <option value="leave">Leave Request</option>
+              <option value="official_business">Official Business (OB)</option>
+            </select>
+
             <select id="filterSlipSection" class="select-field">
               <option value="">All Sections</option>
             </select>
@@ -235,6 +238,42 @@
             </div>
           </div>
         </div>
+
+        <!-- Attendance Disputes Review Section -->
+        <section class="table-card" style="margin-top:24px;">
+          <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 style="margin:0 0 2px;">Attendance Disputes Queue</h3>
+              <div class="sub" style="margin:0;">Review contested Late/Absent logs or missed scans and apply log corrections</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <select id="filterDisputeStatus" class="select-field">
+                <option value="all">All Statuses</option>
+                <option value="pending" selected>Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Requester</th>
+                  <th>Type</th>
+                  <th>Requested</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminDisputesBody">
+                <tr><td colspan="7" style="text-align:center; padding:18px;">Loading attendance disputes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   </div>

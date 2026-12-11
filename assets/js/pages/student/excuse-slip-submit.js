@@ -7,6 +7,7 @@
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getCurrentUser } from '../../lib/auth.js';
 import { excuseSlipsApi } from '../../api/excuseSlipsApi.js';
+import { disputesApi } from '../../api/disputesApi.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
 import { showToast } from '../../components/toast.js';
 import { renderNumberedPagination } from '../../components/pagination.js';
@@ -23,13 +24,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['student']);
 
   // 2. Fetch authenticated student profile
-  currentStudent = await getCurrentUser() || {
-    id: 'c0000000-0000-0000-0000-000000000001',
-    first_name: 'Juan',
-    last_name: 'Dela Cruz',
-    student_number: 's230110001',
-    role: 'student'
-  };
+  currentStudent = await getCurrentUser();
+  if (!currentStudent?.id) return;
 
   // 3. Resolve student's enrolled section
   await resolveStudentSection(currentStudent.id);
@@ -37,11 +33,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 4. Initialize Date Pickers (Check URL param ?date=)
   initDateInputs();
 
-  // 5. Setup Form Submit Listener
+  // 5. Setup Form Submit Listeners
   initFormSubmit();
+  initDisputeForm();
 
-  // 6. Load Past Submitted Slips History
-  await loadSubmittedSlips();
+  // 6. Load Past Submitted Slips History & Disputes
+  await Promise.all([loadSubmittedSlips(), loadStudentDisputes()]);
 
   const filterSelect = document.getElementById('filterStudentSlipStatus');
   if (filterSelect) {
@@ -133,6 +130,7 @@ function initFormSubmit() {
       await excuseSlipsApi.submitExcuseSlip({
         studentId: currentStudent.id,
         sectionId: studentSectionId,
+        requestType: 'excuse',
         reasonCategory: category,
         reason,
         dateFrom,
@@ -255,7 +253,7 @@ function renderSlipsHistoryTable() {
           <td class="py-3 px-4 font-mono text-xs tabular-nums" style="color: var(--text-2);">${filedDate}</td>
           <td class="py-3 px-4 font-medium text-xs tabular-nums" style="color: var(--text-1);">${datesRange}</td>
           <td class="py-3 px-4 text-xs">
-            <span class="font-semibold text-xs" style="color: var(--accent);">${slip.reason_category || 'Medical'}</span>
+            <span class="font-semibold text-xs" style="color: var(--accent);">[${({ excuse: 'Excuse', leave: 'Leave', official_business: 'OB' })[slip.request_type] || 'Excuse'}] ${slip.reason_category || 'Medical'}</span>
             <div class="text-[11px] truncate max-w-xs" style="color: var(--text-2);">${slip.reason}</div>
           </td>
           <td class="py-3 px-4 text-xs">
@@ -290,4 +288,111 @@ function renderSlipsHistoryTable() {
         }
       });
     });
+}
+
+function initDisputeForm() {
+  const dateInput = document.getElementById('disputeDate');
+  if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+
+  const form = document.getElementById('disputeForm');
+  const submitBtn = document.getElementById('submitDisputeBtn');
+  if (!form) return;
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const disputeDate = document.getElementById('disputeDate')?.value;
+    const disputeType = document.getElementById('disputeType')?.value || 'wrong_status';
+    const requestedStatus = document.getElementById('requestedStatus')?.value || 'present';
+    const reason = (document.getElementById('disputeReason')?.value || '').trim();
+
+    if (!disputeDate || reason.length < 5) {
+      showToast({ title: 'Incomplete Dispute', message: 'Please enter the date and a brief explanation.', type: 'warning' });
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+    }
+
+    try {
+      await disputesApi.submitDispute({
+        userId: currentStudent.id,
+        disputeDate,
+        disputeType,
+        requestedStatus,
+        reason
+      });
+      showToast({ title: 'Dispute Submitted', message: 'Your attendance dispute has been queued for review.', type: 'success' });
+      form.reset();
+      if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+      await loadStudentDisputes();
+    } catch (err) {
+      console.error('[AMS Student Dispute] Submission error:', err);
+      showToast({ title: 'Submission Failed', message: err.message || 'Could not submit dispute.', type: 'error' });
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Dispute';
+      }
+    }
+  });
+}
+
+async function loadStudentDisputes() {
+  const tbody = document.getElementById('studentDisputesBody');
+  const badge = document.getElementById('disputesCountBadge');
+  if (!tbody) return;
+
+  const list = await disputesApi.getDisputes({ userId: currentStudent.id });
+  if (badge) {
+    badge.textContent = `${list.length} ${list.length === 1 ? 'Dispute' : 'Disputes'}`;
+  }
+
+  tbody.replaceChildren();
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'py-8 text-center text-xs';
+    td.style.color = 'var(--text-3)';
+    td.textContent = 'No attendance disputes submitted yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  const typeLabels = {
+    missed_scan: 'Missed Scan',
+    wrong_status: 'Wrong Status',
+    device_error: 'Device Error',
+    other: 'Other'
+  };
+
+  list.forEach((d) => {
+    const tr = document.createElement('tr');
+    const mkCell = (text, cls = 'py-3 px-4 text-xs') => {
+      const td = document.createElement('td');
+      td.className = cls;
+      td.textContent = text;
+      return td;
+    };
+
+    tr.appendChild(mkCell(d.dispute_date || '--', 'py-3 px-4 font-mono text-xs tabular-nums'));
+    tr.appendChild(mkCell(typeLabels[d.dispute_type] || d.dispute_type || '--'));
+    tr.appendChild(mkCell((d.requested_status || 'present').toUpperCase(), 'py-3 px-4 text-xs font-semibold'));
+    tr.appendChild(mkCell(d.reason || '--', 'py-3 px-4 text-xs max-w-xs truncate'));
+
+    const stTd = document.createElement('td');
+    stTd.className = 'py-3 px-4';
+    const st = (d.status || 'pending').toLowerCase();
+    const pill = document.createElement('span');
+    pill.className = `pill ${st === 'approved' ? 'pill-present' : st === 'rejected' ? 'pill-absent' : 'pill-pending'} text-[10px] uppercase font-bold tracking-wider`;
+    pill.textContent = st;
+    stTd.appendChild(pill);
+    tr.appendChild(stTd);
+
+    tr.appendChild(mkCell(d.reviewer_notes || (st === 'pending' ? 'Pending review' : '--')));
+    tbody.appendChild(tr);
+  });
 }

@@ -11,6 +11,7 @@ import { devicesApi } from '../../api/devicesApi.js';
 import { showToast } from '../../components/toast.js';
 import { subscribeToAttendanceLogs } from '../../lib/realtime.js';
 import { renderNumberedPagination } from '../../components/pagination.js';
+import { getSupabase } from '../../lib/supabaseClient.js';
 
 // Page State Variables
 let allFacultyUsers = [];
@@ -44,9 +45,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.warn('[AMS Teacher Attendance] RBAC check notice:', err);
   }
 
-  // 3. Load initial data in parallel for fast rendering
+  // 3. Load faculty roster first, then KPIs, daily records, and active session
+  await loadFacultyList();
   await Promise.allSettled([
-    loadFacultyList(),
     loadFacultyKpis(),
     loadTeacherRecords(),
     checkActiveFacultySession()
@@ -69,7 +70,7 @@ window.addEventListener('beforeunload', () => {
 function initDateFilter() {
   const dateInput = document.getElementById('filterTeacherDate');
   if (dateInput) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
     dateInput.value = today;
     dateInput.addEventListener('change', () => {
       currentPage = 0;
@@ -116,6 +117,10 @@ function initSearchAndFilters() {
     }
   });
 
+  document.getElementById('btnExportPayrollDtr')?.addEventListener('click', exportPayrollDtrCsv);
+  document.getElementById('btnSyncHrEmployees')?.addEventListener('click', syncEmployeesFromHr);
+  document.getElementById('btnPushHrAttendance')?.addEventListener('click', pushAttendanceToHr);
+
   btnNext?.addEventListener('click', () => {
     const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
     if (currentPage + 1 < totalPages) {
@@ -130,27 +135,20 @@ function initSearchAndFilters() {
  */
 async function loadFacultyList() {
   try {
-    const { data } = await usersApi.getUsers({ role: 'teacher', pageSize: 100 });
-    if (data && data.length > 0) {
-      allFacultyUsers = data;
-    } else {
-      allFacultyUsers = [
-        { id: 't0000000-0000-0000-0000-000000000001', first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001', email: 'r.santos@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000002', first_name: 'Maria', last_name: 'Corazon', employee_number: '2024-FAC-002', email: 'm.corazon@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000003', first_name: 'Antonio', last_name: 'Luna', employee_number: '2024-FAC-003', email: 'a.luna@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000004', first_name: 'Gabriela', last_name: 'Silang', employee_number: '2024-FAC-004', email: 'g.silang@bcp.edu.ph', role: 'teacher' },
-        { id: 't0000000-0000-0000-0000-000000000005', first_name: 'Emilio', last_name: 'Aguinaldo', employee_number: '2024-FAC-005', email: 'e.aguinaldo@bcp.edu.ph', role: 'teacher' }
-      ];
-    }
+    const [teachRes, nonTeachRes] = await Promise.all([
+      usersApi.getUsers({ role: 'teacher', pageSize: 100 }),
+      usersApi.getUsers({ role: 'non_teaching', pageSize: 100 })
+    ]);
+    const combined = [...(teachRes?.data || []), ...(nonTeachRes?.data || [])];
+    const seen = new Set();
+    allFacultyUsers = combined.filter((u) => {
+      if (!u?.id || seen.has(u.id)) return false;
+      seen.add(u.id);
+      return true;
+    });
   } catch (e) {
     console.warn('[AMS Teacher Attendance] loadFacultyList error:', e);
-    allFacultyUsers = [
-      { id: 't0000000-0000-0000-0000-000000000001', first_name: 'Ricardo', last_name: 'Santos', employee_number: '2024-FAC-001', email: 'r.santos@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000002', first_name: 'Maria', last_name: 'Corazon', employee_number: '2024-FAC-002', email: 'm.corazon@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000003', first_name: 'Antonio', last_name: 'Luna', employee_number: '2024-FAC-003', email: 'a.luna@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000004', first_name: 'Gabriela', last_name: 'Silang', employee_number: '2024-FAC-004', email: 'g.silang@bcp.edu.ph', role: 'teacher' },
-      { id: 't0000000-0000-0000-0000-000000000005', first_name: 'Emilio', last_name: 'Aguinaldo', employee_number: '2024-FAC-005', email: 'e.aguinaldo@bcp.edu.ph', role: 'teacher' }
-    ];
+    allFacultyUsers = [];
   }
 }
 
@@ -223,7 +221,9 @@ function pairTeacherLogsByDay(logs, fallbackDate) {
       return;
     }
     const tid = row.teacher_id || row.teacher?.id || row.id;
-    const dateKey = row.scanned_at ? row.scanned_at.slice(0, 10) : fallbackDate;
+    const dateKey = row.scanned_at
+      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date(row.scanned_at))
+      : fallbackDate;
     const key = `${tid}__${dateKey}`;
     const existing = grouped.get(key) || {
       ...row,
@@ -276,6 +276,74 @@ async function loadTeacherRecords() {
 
     let displayRecords = pairTeacherLogsByDay(logs || [], date);
 
+    // Fetch real teacher section & schedule assignments so table shows actual schedules
+    const scheduleByTeacher = new Map();
+    try {
+      const sb = getSupabase();
+      if (sb) {
+        const [{ data: tsRows }, { data: secRows }, { data: schedRows }] = await Promise.all([
+          sb.from('teacher_sections').select('teacher_id, subject, section_id, sections:section_id(name)'),
+          sb.from('sections').select('id, name, advisor_teacher_id'),
+          sb.from('academic_schedules').select('section_id, start_time, end_time, room')
+        ]);
+        const schedBySec = new Map();
+        (schedRows || []).forEach((sc) => {
+          if (!schedBySec.has(sc.section_id)) schedBySec.set(sc.section_id, sc);
+        });
+        (secRows || []).forEach((sec) => {
+          if (sec.advisor_teacher_id) {
+            const sc = schedBySec.get(sec.id);
+            scheduleByTeacher.set(sec.advisor_teacher_id, {
+              sectionName: sec.name,
+              subject: 'Advisory / Lecture',
+              schedule: sc ? `${sc.start_time?.slice(0, 5) || '08:00'} – ${sc.end_time?.slice(0, 5) || '17:00'}${sc.room ? ` (${sc.room})` : ''}` : 'Standard Schedule'
+            });
+          }
+        });
+        (tsRows || []).forEach((ts) => {
+          if (!ts.teacher_id) return;
+          const sc = schedBySec.get(ts.section_id);
+          scheduleByTeacher.set(ts.teacher_id, {
+            sectionName: ts.sections?.name || 'Assigned Section',
+            subject: ts.subject || 'Class Lecture',
+            schedule: sc ? `${sc.start_time?.slice(0, 5) || '08:00'} – ${sc.end_time?.slice(0, 5) || '17:00'}${sc.room ? ` (${sc.room})` : ''}` : 'Standard Schedule'
+          });
+        });
+      }
+    } catch (_) {}
+
+    // Enrich paired log rows with assigned section/schedule when missing
+    displayRecords.forEach((r) => {
+      const tid = r.teacher_id || r.teacher?.id;
+      const assigned = tid ? scheduleByTeacher.get(tid) : null;
+      if (assigned) {
+        if (!r.section?.name) r.section = { name: assigned.sectionName, subject: assigned.subject };
+        if (!r.schedule || r.schedule === 'Standard Schedule') r.schedule = assigned.schedule;
+      }
+    });
+
+    // Include active HR/faculty roster members who haven't scanned yet today as 'unmarked'
+    if (!status && !scanMethod && Array.isArray(allFacultyUsers) && allFacultyUsers.length > 0) {
+      const seenTeacherIds = new Set(displayRecords.map((r) => r.teacher_id || r.teacher?.id).filter(Boolean));
+      allFacultyUsers.forEach((u) => {
+        if (!u?.id || seenTeacherIds.has(u.id)) return;
+        const assigned = scheduleByTeacher.get(u.id);
+        displayRecords.push({
+          id: `unmarked-${u.id}`,
+          teacher_id: u.id,
+          teacher: u,
+          section: assigned ? { name: assigned.sectionName, subject: assigned.subject } : undefined,
+          date,
+          time_in: null,
+          time_out: null,
+          is_active: false,
+          status: 'unmarked',
+          scan_method: '--',
+          schedule: assigned?.schedule || 'Standard Schedule'
+        });
+      });
+    }
+
     // Filter in-memory if search query present
     if (search) {
       displayRecords = displayRecords.filter(r => {
@@ -285,12 +353,7 @@ async function loadTeacherRecords() {
       });
     }
 
-    // Fallback records for demonstration if database has no rows
-    if (displayRecords.length === 0 && !search && !status && !scanMethod) {
-      displayRecords = getMockTeacherRecords(date);
-    }
-
-    totalRecords = count || displayRecords.length;
+    totalRecords = displayRecords.length;
     currentRecordsList = displayRecords;
 
     if (countBadge) countBadge.textContent = `${totalRecords} Records`;
@@ -409,14 +472,25 @@ function renderTeacherTable(records) {
     const subject = item.section?.subject || item.subject || 'Class Lecture';
     const schedule = item.schedule || 'Standard Schedule';
 
+    const status = (item.status || 'unmarked').toLowerCase();
+    const isAbsentOrExcused = status === 'absent' || status === 'excused';
+
     // Format Time-In
     const timeInRaw = item.time_in || item.scanned_at;
-    const timeInStr = timeInRaw ? new Date(timeInRaw).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+    const timeInStr = (!isAbsentOrExcused && timeInRaw)
+      ? new Date(timeInRaw).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+      : '--:--';
     
     // Format Time-Out
     let timeOutStr = '--:--';
     let durationStr = '--';
-    if (item.time_out) {
+    const isInSession = !isAbsentOrExcused && !item.time_out && Boolean(timeInRaw);
+
+    if (status === 'absent') {
+      durationStr = '0m';
+    } else if (status === 'excused') {
+      durationStr = 'Excused';
+    } else if (item.time_out) {
       timeOutStr = new Date(item.time_out).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
       if (item.duration) {
         durationStr = item.duration;
@@ -425,12 +499,10 @@ function renderTeacherTable(records) {
         const mins = Math.max(0, Math.floor(diffMs / 60000));
         durationStr = `${Math.floor(mins / 60)}h ${mins % 60}m`;
       }
-    } else if (item.is_active || (!item.time_out && timeInRaw)) {
+    } else if (isInSession) {
       timeOutStr = '<span class="badge" style="background:var(--ch-100); color:var(--ch-900); font-size:10px; font-weight:700;"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse mr-1"></span>IN SESSION</span>';
       durationStr = '<span class="font-semibold tabular-nums text-xs" style="color:var(--ch-500);">Ongoing</span>';
     }
-
-    const status = (item.status || 'present').toLowerCase();
     let statusBadge = '';
     if (status === 'present') {
       statusBadge = '<span class="badge" style="background:var(--present-soft); color:var(--present); font-weight:700;">PRESENT</span>';
@@ -438,8 +510,10 @@ function renderTeacherTable(records) {
       statusBadge = '<span class="badge" style="background:var(--late-soft); color:var(--late); font-weight:700;">LATE</span>';
     } else if (status === 'absent') {
       statusBadge = '<span class="badge" style="background:var(--absent-soft); color:var(--absent); font-weight:700;">ABSENT</span>';
-    } else {
+    } else if (status === 'excused') {
       statusBadge = '<span class="badge" style="background:var(--excused-soft); color:var(--excused); font-weight:700;">EXCUSED</span>';
+    } else {
+      statusBadge = '<span class="badge" style="background:var(--raised); color:var(--text-3); font-weight:700;">UNMARKED</span>';
     }
 
     const method = (item.scan_method || 'rfid').toUpperCase();
@@ -537,15 +611,19 @@ function initRealtimeSubscription() {
       const teacher = newLog.teacher || allFacultyUsers.find(u => u.id === newLog.teacher_id);
       if (teacher && activeFacultySession) {
         recordTeacherCardTap(teacher, newLog.card_uid);
-      } else {
-        showToast({
-          title: 'Faculty Tap Detected',
-          message: `Teacher check-in recorded: ${newLog.status?.toUpperCase() || 'PRESENT'} at ${new Date().toLocaleTimeString()}`,
-          type: newLog.status === 'late' ? 'warning' : 'success'
-        });
+      }
+      showToast({
+        title: 'Faculty Scan Detected',
+        message: `${teacher ? `${teacher.first_name} ${teacher.last_name}` : 'Faculty'}: ${(newLog.event_type || 'scan').toUpperCase().replace('_', '-')} (${newLog.status?.toUpperCase() || 'PRESENT'})`,
+        type: newLog.status === 'late' ? 'warning' : 'success'
+      });
+      loadFacultyKpis();
+      loadTeacherRecords();
+      // Re-fetch after 400ms so attendance_summary upsert from scan-ingest is committed
+      setTimeout(() => {
         loadFacultyKpis();
         loadTeacherRecords();
-      }
+      }, 400);
     }
   });
 }
@@ -799,7 +877,7 @@ function openQrSessionModal() {
   // Guard against opening a new session while one is already active
   if (activeFacultySession && activeFacultySession.status === 'active' && new Date(activeFacultySession.session_end) > new Date()) {
     if (activeFacultySession.scan_method === 'qr') {
-      // Reopen the active live QR pass view
+      // Reopen the active live QR pass view and restore QR + timers
       qrCard?.classList.add('is-active-session');
       configSec?.classList.add('hidden');
       activeSec?.classList.remove('hidden');
@@ -807,6 +885,13 @@ function openQrSessionModal() {
       const isTimeOut = activeFacultySession.session_type === 'time_out';
       if (qrTitle) qrTitle.textContent = `Faculty QR Pass — ${isTimeOut ? 'Time-Out' : 'Time-In'}`;
       if (qrTapCount) qrTapCount.textContent = `${sessionTappedTeachers.length} Scanned`;
+      generateFacultyQrCode(activeFacultySession.session_token || activeFacultySession.id);
+      if (!qrCountdownInterval) {
+        startFacultyQrRotationTimer(activeFacultySession.id);
+      }
+      if (!sessionCountdownInterval && activeFacultySession.session_end) {
+        startSessionCountdown(activeFacultySession.session_end);
+      }
       qrModal?.classList.remove('hidden');
       return;
     } else {
@@ -821,7 +906,9 @@ function openQrSessionModal() {
     }
   }
 
-  // No active session — show the configuration form to start QR
+  // No active session — show the configuration form to start QR (default to Time-In)
+  const timeInQrBtn = document.querySelector('#qrSessionTypeGroup .qr-type-btn[data-type="time_in"]');
+  timeInQrBtn?.click();
   qrCard?.classList.remove('is-active-session');
   configSec?.classList.remove('hidden');
   activeSec?.classList.add('hidden');
@@ -1194,6 +1281,8 @@ async function closeAndRecordRfidSession() {
   if (qrModal) qrModal.classList.add('hidden');
   if (qrRotationInterval) clearInterval(qrRotationInterval);
   if (qrCountdownInterval) clearInterval(qrCountdownInterval);
+  await loadFacultyKpis();
+  await loadTeacherRecords();
 }
 
 /**
@@ -1291,14 +1380,18 @@ function generateFacultyQrCode(token) {
   });
 
   container.innerHTML = '';
+  container.style.background = '#ffffff';
+  container.style.padding = '14px';
+  container.style.borderRadius = '12px';
+  container.style.display = 'inline-block';
   if (window.QRCode) {
     new window.QRCode(container, {
       text: qrPayload,
-      width: 180,
-      height: 180,
+      width: 240,
+      height: 240,
       colorDark: '#000000',
       colorLight: '#ffffff',
-      correctLevel: window.QRCode.CorrectLevel.H
+      correctLevel: window.QRCode.CorrectLevel.M
     });
   }
 }
@@ -1501,25 +1594,48 @@ function initOverrideModal() {
   saveBtn?.addEventListener('click', async () => {
     if (!selectedTeacherForOverride) return;
     const reason = document.getElementById('teacherOverrideReason')?.value.trim() || 'Manual Admin Ingress';
+    const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
 
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
     try {
       await attendanceApi.manualAttendanceOverride({
         userId: selectedTeacherForOverride.id,
+        isTeacher: true,
+        date: dateVal,
         status: targetOverrideStatus,
         reason: reason
       });
 
+      // Automatically push overridden personnel attendance to Academic HR (Neon)
+      let hrPushedMsg = '';
+      try {
+        const sb = getSupabase();
+        const { data: hrData, error: hrErr } = await sb?.functions.invoke('hr-neon-sync', {
+          body: { action: 'push_attendance', date: dateVal, user_id: selectedTeacherForOverride.id }
+        });
+        if (!hrErr && hrData?.pushed_count > 0) {
+          hrPushedMsg = ' & synced to Academic HR';
+        }
+      } catch (hrErr) {
+        console.warn('[HR Sync] Override push warning:', hrErr);
+      }
+
       showToast({
         title: 'Override Recorded',
-        message: `${selectedTeacherForOverride.name} status updated to ${targetOverrideStatus.toUpperCase()}.`,
+        message: `${selectedTeacherForOverride.name} status updated to ${targetOverrideStatus.toUpperCase()}${hrPushedMsg}.`,
         type: 'success'
       });
 
       modal?.classList.add('hidden');
-      loadTeacherRecords();
-      loadFacultyKpis();
+      await loadTeacherRecords();
+      await loadFacultyKpis();
     } catch (e) {
-      showToast({ title: 'Override Failed', message: 'Could not save override.', type: 'danger' });
+      console.error('[Override Error]:', e);
+      showToast({ title: 'Override Failed', message: e.message || 'Could not save override.', type: 'danger' });
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Override';
     }
   });
 }
@@ -1549,4 +1665,136 @@ function openTeacherOverrideModal(teacher) {
   });
 
   modal?.classList.remove('hidden');
+}
+
+
+/**
+ * Exports current timekeeping records in EDP / Payroll DTR CSV format.
+ */
+function exportPayrollDtrCsv() {
+  const rows = Array.isArray(currentRecordsList) ? currentRecordsList : [];
+  if (!rows.length) {
+    showToast({ title: 'Nothing to Export', message: 'No timekeeping records match the current filter.', type: 'warning' });
+    return;
+  }
+
+  const esc = (v) => {
+    const str = String(v ?? '');
+    return str.includes(',') || str.includes('"') || str.includes('\n') ? '"' + str.replace(/"/g, '""') + '"' : str;
+  };
+
+  const headers = ['Employee ID', 'Employee Name', 'Date', 'Time In', 'Time Out', 'Minutes Late', 'Duration (Minutes)', 'Status', 'Payroll Credit', 'Scan Method'];
+  const lines = [headers.join(',')];
+
+  rows.forEach((r) => {
+    const user = r.teacher || r.users || {};
+    const empId = user.employee_number || r.employee_number || '--';
+    const empName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || r.teacher_name || 'Personnel';
+    const dateStr = r.summary_date || (r.scanned_at ? String(r.scanned_at).slice(0, 10) : '--');
+    const timeIn = r.time_in || r.scanned_at || '--';
+    const timeOut = r.time_out || '--';
+    const lateMins = Number(r.minutes_late || 0);
+    const durMins = Number(r.duration_minutes || 0);
+    const rawStatus = (r.status || 'present').toLowerCase();
+    const status = rawStatus.toUpperCase();
+    const payrollCredit = rawStatus === 'excused'
+      ? 'Paid (Approved Leave / OB)'
+      : rawStatus === 'absent'
+        ? 'Deductible / Unpaid'
+        : 'Paid (Regular Duty)';
+    const method = (r.scan_method || 'rfid').toUpperCase();
+    lines.push([empId, empName, dateStr, timeIn, timeOut, lateMins, durMins, status, payrollCredit, method].map(esc).join(','));
+  });
+
+  const csvContent = '\uFEFF' + lines.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateTag = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `AMS_EDP_Payroll_DTR_${dateTag}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast({ title: 'EDP / Payroll DTR Exported', message: `Exported ${rows.length} timekeeping record(s).`, type: 'success' });
+}
+
+async function syncEmployeesFromHr() {
+  const sb = getSupabase();
+  const btn = document.getElementById('btnSyncHrEmployees');
+  if (!sb) {
+    showToast({ title: 'Unavailable', message: 'Supabase client unavailable.', type: 'error' });
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing HR...'; }
+  try {
+    const { data, error } = await sb.functions.invoke('hr-neon-sync', {
+      body: { action: 'pull_employees' }
+    });
+    if (error) {
+      let detail = error.message;
+      try {
+        const errJson = await error.context?.json();
+        if (errJson?.message) detail = errJson.message;
+      } catch (_) {}
+      throw new Error(detail || 'HR sync failed');
+    }
+    if (data?.success === false) {
+      throw new Error(data?.message || 'HR sync failed');
+    }
+    showToast({
+      title: 'Academic HR Employees Synced',
+      message: `Synced ${data?.synced_count || 0} personnel (${data?.created_count || 0} new, ${data?.leaves_synced || 0} approved leave day(s)).`,
+      type: 'success'
+    });
+    await loadFacultyList();
+    await loadTeacherRecords();
+    await loadFacultyKpis();
+  } catch (err) {
+    console.error('[HR Sync] pull_employees error:', err);
+    showToast({ title: 'HR Sync Failed', message: err.message || 'Could not reach hr-neon-sync.', type: 'error' });
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Sync HR Employees'; }
+  }
+}
+
+async function pushAttendanceToHr() {
+  const sb = getSupabase();
+  const btn = document.getElementById('btnPushHrAttendance');
+  if (!sb) {
+    showToast({ title: 'Unavailable', message: 'Supabase client unavailable.', type: 'error' });
+    return;
+  }
+  const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
+  if (btn) { btn.disabled = true; btn.textContent = 'Pushing...'; }
+  try {
+    const { data, error } = await sb.functions.invoke('hr-neon-sync', {
+      body: { action: 'push_attendance', date: dateVal }
+    });
+    if (error) {
+      let detail = error.message;
+      try {
+        const errJson = await error.context?.json();
+        if (errJson?.message) detail = errJson.message;
+      } catch (_) {}
+      throw new Error(detail || 'Push failed');
+    }
+    if (data?.success === false) {
+      throw new Error(data?.message || 'Push failed');
+    }
+    const pushed = Number(data?.pushed_count || 0);
+    showToast({
+      title: pushed > 0 ? 'Pushed to Academic HR' : 'No Scanned Logs to Push',
+      message: pushed > 0
+        ? `Synced ${pushed} log(s) for ${dateVal} (${data?.skipped_unmatched || 0} unmatched).`
+        : `No attendance scans or overrides recorded for ${dateVal} yet. Mark/Override a teacher or scan first.`,
+      type: pushed > 0 ? 'success' : 'info'
+    });
+  } catch (err) {
+    console.error('[HR Sync] push_attendance error:', err);
+    showToast({ title: 'HR Push Failed', message: err.message || 'Could not reach hr-neon-sync.', type: 'error' });
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Push Attendance to HR'; }
+  }
 }

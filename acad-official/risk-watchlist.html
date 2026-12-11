@@ -106,7 +106,7 @@
         <div class="pagehead">
           <div>
             <h1>Academic Risk Watchlist</h1>
-            <p>Students &amp; sections flagged for frequent tardiness or unexcused absences</p>
+            <p>Students &amp; sections approaching the CHED 20% absence limit (3+ absences High Risk) for Guidance / Prefect referral</p>
           </div>
         </div>
 
@@ -127,10 +127,37 @@
                   <th>Late Count</th>
                   <th>Absent Count</th>
                   <th>Risk Level</th>
+                  <th style="text-align:right;">Guidance / Prefect</th>
                 </tr>
               </thead>
               <tbody id="riskWatchlistBody">
-                <tr><td colspan="5" style="text-align:center; padding:18px;">Loading risk watchlist...</td></tr>
+                <tr><td colspan="6" style="text-align:center; padding:18px;">Loading risk watchlist...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="table-card" style="margin-top:20px;">
+          <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border);">
+            <div>
+              <h3 style="margin:0 0 2px;">Guidance &amp; Prefect Referrals</h3>
+              <div class="sub" style="margin:0;">Escalated student cases forwarded to Guidance Counseling or Prefect of Discipline</div>
+            </div>
+            <span id="referralsCountBadge" class="badge badge-late" style="font-weight:700;">0 Referrals</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Student</th>
+                  <th>Office</th>
+                  <th>Summary</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="guidanceReferralsBody">
+                <tr><td colspan="5" style="text-align:center; padding:18px;">Loading guidance referrals...</td></tr>
               </tbody>
             </table>
           </div>

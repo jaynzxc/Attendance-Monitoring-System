@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="../assets/css/tailwind.css">
   <link rel="stylesheet" href="../assets/css/admin.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 
   <style>
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -144,10 +145,6 @@
             <h1>System Control Overview</h1>
             <p id="pageheadDate">Bestlink College of the Philippines · MIS Infrastructure &amp; Security</p>
           </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <a href="devices.html" class="btn-primary" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">Manage Devices</a>
-            <a href="audit-logs.html" class="btn-secondary" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">Inspect Audit Logs</a>
-          </div>
         </div>
 
         <!-- KPI Summary Cards -->
@@ -174,6 +171,85 @@
             <div class="label">Alerts Dispatched</div>
             <div class="num tabular-nums" id="kpiAlertsCount">--</div>
             <div class="sub" id="kpiAlertsSub" style="margin-top:6px;">SMS &amp; Email gateway status</div>
+          </div>
+        </div>
+
+        <!-- Analytics & Charts Grid -->
+        <div class="grid2" style="margin-top:20px;">
+          <!-- Card 1: 5-Week Institutional Attendance Trend -->
+          <div class="card" style="display:flex; flex-direction:column;">
+            <div class="rowhead">
+              <div>
+                <h3 style="margin:0 0 2px;">5-Week Attendance Trend</h3>
+                <div class="sub" style="margin:0;">Weekly institution-wide rate vs. 92% goal</div>
+              </div>
+              <a href="analytics.html" class="viewall">Detailed Analytics →</a>
+            </div>
+
+            <div style="position:relative; height:210px; width:100%; margin-top:14px;">
+              <canvas id="saTrendChart"></canvas>
+            </div>
+
+            <div style="font-size:11.5px; color:var(--text-3); margin-top:auto; padding-top:10px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span>Institutional Goal: <strong>92%</strong></span>
+              <span>Current Week Average: <strong id="saTrendCurrentAvg" class="tabular-nums" style="color:var(--present);">--%</strong></span>
+            </div>
+          </div>
+
+          <!-- Card 2: Today's Attendance Status Breakdown -->
+          <div class="card" style="display:flex; flex-direction:column;">
+            <div class="rowhead">
+              <div>
+                <h3 style="margin:0 0 2px;">Today's Attendance Breakdown</h3>
+                <div class="sub" style="margin:0;">Total enrolled: <span id="saTotalEnrolled" class="tabular-nums">--</span> students</div>
+              </div>
+              <a href="attendance-logs.html" class="viewall">View logs →</a>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:20px; margin:auto 0; padding:12px 4px;">
+              <div style="position:relative; width:145px; height:145px; flex-shrink:0;">
+                <canvas id="saStatusDonutChart" width="145" height="145"></canvas>
+              </div>
+
+              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; gap:8px;">
+                <a href="attendance-logs.html?status=present" class="donut-legend-row" title="View Present Logs">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="width:9px; height:9px; border-radius:50%; background:#10B981; display:inline-block; flex-shrink:0;"></span>
+                    <span style="font-size:13.5px; color:var(--text-1); font-weight:500;">Present</span>
+                  </div>
+                  <span style="font-size:14.5px; font-weight:700; color:var(--text-1);" class="tabular-nums" id="sa-donut-present">0</span>
+                </a>
+
+                <a href="attendance-logs.html?status=late" class="donut-legend-row" title="View Late Logs">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="width:9px; height:9px; border-radius:50%; background:#F59E0B; display:inline-block; flex-shrink:0;"></span>
+                    <span style="font-size:13.5px; color:var(--text-1); font-weight:500;">Late / Tardy</span>
+                  </div>
+                  <span style="font-size:14.5px; font-weight:700; color:var(--text-1);" class="tabular-nums" id="sa-donut-late">0</span>
+                </a>
+
+                <a href="attendance-logs.html?status=absent" class="donut-legend-row" title="View Absent Logs">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="width:9px; height:9px; border-radius:50%; background:#EF4444; display:inline-block; flex-shrink:0;"></span>
+                    <span style="font-size:13.5px; color:var(--text-1); font-weight:500;">Absent</span>
+                  </div>
+                  <span style="font-size:14.5px; font-weight:700; color:var(--text-1);" class="tabular-nums" id="sa-donut-absent">0</span>
+                </a>
+
+                <a href="excuse-slips.html" class="donut-legend-row" title="View Excuse Slips">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="width:9px; height:9px; border-radius:50%; background:#3B82F6; display:inline-block; flex-shrink:0;"></span>
+                    <span style="font-size:13.5px; color:var(--text-1); font-weight:500;">Excused</span>
+                  </div>
+                  <span style="font-size:14.5px; font-weight:700; color:var(--text-1);" class="tabular-nums" id="sa-donut-excused">0</span>
+                </a>
+              </div>
+            </div>
+
+            <div style="font-size:11.5px; color:var(--text-3); margin-top:auto; padding-top:10px; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+              <span>Total Logged Today: <strong id="saTotalLogged" class="tabular-nums">0</strong></span>
+              <span>Rate: <strong id="saAttendanceRatePct" class="tabular-nums" style="color:var(--present);">0%</strong></span>
+            </div>
           </div>
         </div>
 

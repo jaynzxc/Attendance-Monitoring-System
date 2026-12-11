@@ -6,6 +6,7 @@
 import { requireRole } from '../../lib/rbac-guard.js';
 import { sectionsApi, parseBcpSectionCode } from '../../api/sectionsApi.js';
 import { usersApi } from '../../api/usersApi.js';
+import { getSupabase } from '../../lib/supabaseClient.js';
 import { toast } from '../../components/toast.js';
 import { Modal } from '../../components/modal.js';
 import { renderNumberedPagination } from '../../components/pagination.js';
@@ -98,7 +99,10 @@ function renderSectionsTable() {
           </span>
         </td>
         <td style="font-weight:600; color:var(--text-1);">${sec.grade_level || `${sec.year_level}${sec.year_level === 1 ? 'st' : sec.year_level === 2 ? 'nd' : sec.year_level === 3 ? 'rd' : 'th'} Year`}</td>
-        <td style="color:var(--text-2); font-size:12.5px;">${sec.academic_year || '2026-2027'} · ${sec.semester || '1st Sem'}</td>
+        <td style="color:var(--text-2); font-size:12.5px;">
+          <div>${sec.academic_year || '2026-2027'} · ${sec.semester || '1st Sem'}</div>
+          ${sec.schedule ? `<div style="font-size:11px; color:var(--ch-500); font-weight:600; margin-top:2px;">${sec.schedule}</div>` : ''}
+        </td>
         <td>
           <div style="font-weight:600; color:var(--text-1);">${advisorName}</div>
           <div style="font-size:11px; color:var(--text-3);">${advisorEmail}</div>
@@ -912,17 +916,26 @@ async function openEditSectionModal(secId = null) {
   const initialSem = sec ? (sec.semester || '1st Sem') : '1st Sem';
   const initialProg = sec ? (sec.program_code || 'BSIT') : 'BSIT';
 
-  const content = `
-    <div style="display:flex; flex-direction:column; gap:14px;">
-      <!-- Bestlink BCP Explainer Box -->
-      <div style="padding:10px 14px; background:var(--raised); border-radius:8px; border:1px solid var(--border); font-size:12px; color:var(--text-2); line-height:1.5;">
-        <strong style="color:var(--text-1);">Bestlink Section Numbering Rule:</strong><br>
-        • <strong>Section Code:</strong> Pure 5-digit number <code>[Year][Sem][Sequence]</code> (e.g. <code>11001</code>, <code>21001</code>, <code>31001</code>, <code>41001</code>).<br>
-        • <strong>Combined Program &amp; Section:</strong> Formats as <strong><code>${initialProg || 'BSIT'} - 41001</code></strong>.<br>
-        • <strong>Year Level:</strong> Independent academic standing (e.g. 4th Year) distinct from section code.
-      </div>
+  // Parse existing schedule if present, e.g. "Class Lecture (Monday 08:00-10:00, Room 301)"
+  let initSubj = 'Class Lecture';
+  let initDay = 'Monday';
+  let initStart = '08:00';
+  let initEnd = '10:00';
+  let initRoom = '';
+  if (sec?.schedule) {
+    const m = sec.schedule.match(/^(.*?)\s*\((Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\s+(\d{2}:\d{2})-(\d{2}:\d{2})(?:,\s*(.+?))?\)$/);
+    if (m) {
+      initSubj = m[1] || 'Class Lecture';
+      initDay = m[2] || 'Monday';
+      initStart = m[3] || '08:00';
+      initEnd = m[4] || '10:00';
+      initRoom = m[5] || '';
+    }
+  }
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+  const content = `
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
           <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Program Code</label>
           <input type="text" id="secProgram" class="input-field" style="width:100%;" placeholder="e.g. BSIT, BSIS" value="${initialProg}">
@@ -938,7 +951,7 @@ async function openEditSectionModal(secId = null) {
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
         <div>
           <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Semester</label>
           <select id="secSem" class="select-field" style="width:100%;">
@@ -953,18 +966,58 @@ async function openEditSectionModal(secId = null) {
         </div>
       </div>
 
-      <div>
-        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Section Code (5-Digit Format)</label>
-        <input type="text" id="secName" class="input-field" style="width:100%; font-family:monospace; font-weight:700;" placeholder="e.g. 11001, 21001, 31001, 41001" value="${sec ? sec.name : '11001'}">
-        <div id="bcpLiveHelper" style="font-size:11px; color:var(--ch-500); margin-top:4px; font-weight:600;"></div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Section Code (5-Digit)</label>
+          <input type="text" id="secName" class="input-field" style="width:100%; font-family:monospace; font-weight:700;" placeholder="e.g. 11001, 41001" value="${sec ? sec.name : '11001'}">
+          <div id="bcpLiveHelper" style="font-size:10.5px; color:var(--ch-500); margin-top:3px; font-weight:600;"></div>
+        </div>
+        <div>
+          <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Faculty / Advisor</label>
+          <select id="secAdvisor" class="select-field" style="width:100%;">
+            <option value="">None / Unassigned</option>
+            ${teacherOptions}
+          </select>
+        </div>
       </div>
 
-      <div>
-        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Advisory Teacher</label>
-        <select id="secAdvisor" class="select-field" style="width:100%;">
-          <option value="">None / Unassigned</option>
-          ${teacherOptions}
-        </select>
+      <div style="padding-top:8px; border-top:1px solid var(--border);">
+        <div style="font-size:12px; font-weight:700; color:var(--text-1); margin-bottom:6px;">Class Schedule &amp; Time (Syncs to Academic HR)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Subject</label>
+            <input type="text" id="secSubject" class="input-field" style="width:100%;" placeholder="e.g. Capstone Project" value="${initSubj}">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Day</label>
+            <select id="secDay" class="select-field" style="width:100%;">
+              <option value="Monday" ${initDay === 'Monday' ? 'selected' : ''}>Monday</option>
+              <option value="Tuesday" ${initDay === 'Tuesday' ? 'selected' : ''}>Tuesday</option>
+              <option value="Wednesday" ${initDay === 'Wednesday' ? 'selected' : ''}>Wednesday</option>
+              <option value="Thursday" ${initDay === 'Thursday' ? 'selected' : ''}>Thursday</option>
+              <option value="Friday" ${initDay === 'Friday' ? 'selected' : ''}>Friday</option>
+              <option value="Saturday" ${initDay === 'Saturday' ? 'selected' : ''}>Saturday</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Start Time</label>
+            <input type="time" id="secStartTime" class="input-field" style="width:100%;" value="${initStart}">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">End Time</label>
+            <input type="time" id="secEndTime" class="input-field" style="width:100%;" value="${initEnd}">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Building</label>
+            <input type="text" id="secBuilding" class="input-field" style="width:100%;" placeholder="Main Bldg">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Room</label>
+            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="Room 301" value="${initRoom}">
+          </div>
+        </div>
       </div>
     </div>
   `;
@@ -990,6 +1043,12 @@ async function openEditSectionModal(secId = null) {
           const academic_year = document.getElementById('secAy')?.value.trim();
           const semester = document.getElementById('secSem')?.value;
           const advisor_teacher_id = document.getElementById('secAdvisor')?.value || null;
+          const schedSubject = (document.getElementById('secSubject')?.value || '').trim() || 'Class Lecture';
+          const schedDay = document.getElementById('secDay')?.value || 'Monday';
+          const schedStart = document.getElementById('secStartTime')?.value || '';
+          const schedEnd = document.getElementById('secEndTime')?.value || '';
+          const schedBuilding = (document.getElementById('secBuilding')?.value || '').trim();
+          const schedRoom = (document.getElementById('secRoom')?.value || '').trim();
 
           if (!name || !program_code) {
             toast.show('Please provide both Section Name and Program Code.', 'warning');
@@ -997,37 +1056,60 @@ async function openEditSectionModal(secId = null) {
           }
 
           try {
+            let savedSecId = sec?.id || null;
+            const gradeLevelPayload = `${program_code.toUpperCase()} · Year ${year_level}`;
+            const hasSchedule = !!(advisor_teacher_id && schedStart && schedEnd);
+            const subjectLabel = hasSchedule
+              ? `${schedSubject} (${schedDay} ${schedStart}-${schedEnd}${schedRoom ? `, ${schedRoom}` : ''})`
+              : 'Advisory / General';
+
             if (isEditing) {
               await sectionsApi.updateSection(sec.id, {
                 name,
-                program_code,
-                year_level,
-                grade_level: `Year ${year_level}`,
-                academic_year,
-                school_year: academic_year,
-                semester,
-                advisor_teacher_id
+                grade_level: gradeLevelPayload,
+                school_year: academic_year
               });
-              await sectionsApi.assignTeacherToSection(sec.id, advisor_teacher_id);
+              await sectionsApi.assignTeacherToSection(sec.id, advisor_teacher_id, subjectLabel);
               toast.show(`Section "${name}" updated successfully.`, 'success');
             } else {
               const newSec = await sectionsApi.createSection({
                 name,
-                program_code,
-                year_level,
-                grade_level: `Year ${year_level}`,
-                academic_year,
-                school_year: academic_year,
-                semester,
-                advisor_teacher_id
+                grade_level: gradeLevelPayload,
+                school_year: academic_year
               });
-              if (newSec?.id && advisor_teacher_id) {
-                await sectionsApi.assignTeacherToSection(newSec.id, advisor_teacher_id);
+              savedSecId = newSec?.id || null;
+              if (savedSecId && advisor_teacher_id) {
+                await sectionsApi.assignTeacherToSection(savedSecId, advisor_teacher_id, subjectLabel);
               }
               toast.show(`Section "${name}" created successfully.`, 'success');
             }
+
+            if (savedSecId && hasSchedule) {
+              const sb = getSupabase();
+              if (sb) {
+                const { data: hrRes, error: hrErr } = await sb.functions.invoke('hr-neon-sync', {
+                  body: {
+                    action: 'push_schedule',
+                    teacher_id: advisor_teacher_id,
+                    section_name: name,
+                    subject: schedSubject,
+                    day: schedDay,
+                    start_time: schedStart,
+                    end_time: schedEnd,
+                    building: schedBuilding || null,
+                    room: schedRoom || null
+                  }
+                });
+                if (hrErr || hrRes?.success === false) {
+                  toast.show('Section saved, but HR ClassSchedule sync failed: ' + (hrRes?.message || hrErr?.message || 'Error'), 'warning');
+                } else {
+                  toast.show(`Class schedule (${schedDay} ${schedStart}-${schedEnd}) synced to Academic HR.`, 'success');
+                }
+              }
+            }
+
             Modal.close('sectionModal');
-            loadSections();
+            await loadSections();
           } catch (err) {
             toast.show('Failed to save section: ' + (err.message || 'Error'), 'error');
           }
@@ -1086,7 +1168,7 @@ async function init() {
   await requireRole(['admin', 'super_admin']);
 
   document.getElementById('btnCreateSection')?.addEventListener('click', () => openEditSectionModal());
-  loadSections();
+  await loadSections();
 }
 
 if (document.readyState === 'loading') {

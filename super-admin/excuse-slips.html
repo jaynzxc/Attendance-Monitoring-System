@@ -213,6 +213,13 @@
               <option value="rejected">Rejected</option>
             </select>
 
+            <select id="filterSlipType" class="select-field">
+              <option value="">All Types</option>
+              <option value="excuse">Excuse Slip</option>
+              <option value="leave">Leave Request</option>
+              <option value="official_business">Official Business (OB)</option>
+            </select>
+
             <select id="filterSlipSection" class="select-field">
               <option value="">All Sections</option>
             </select>
@@ -235,6 +242,42 @@
             </div>
           </div>
         </div>
+
+        <!-- Attendance Disputes Review Section -->
+        <section class="table-card" style="margin-top:24px;">
+          <div class="rowhead" style="padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 style="margin:0 0 2px;">Attendance Disputes Queue</h3>
+              <div class="sub" style="margin:0;">Review contested Late/Absent logs or missed scans and apply log corrections</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <select id="filterDisputeStatus" class="select-field">
+                <option value="all">All Statuses</option>
+                <option value="pending" selected>Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Requester</th>
+                  <th>Type</th>
+                  <th>Requested</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminDisputesBody">
+                <tr><td colspan="7" style="text-align:center; padding:18px;">Loading attendance disputes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
   </div>

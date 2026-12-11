@@ -171,6 +171,19 @@ serve(async (req: Request) => {
 
     console.log(`[AMS Cron] Evaluation complete for ${targetDate}: ${presentCount} P, ${lateCount} L, ${absentCount} A, ${excusedCount} E.`);
 
+    // Sync evaluated daily personnel attendance (including ABSENT / Approved Leave) to Academic HR Neon DB
+    fetch(`${supabaseUrl}/functions/v1/hr-neon-sync`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${supabaseServiceKey}`,
+      },
+      body: JSON.stringify({
+        action: "push_attendance",
+        date: targetDate,
+      }),
+    }).catch((e) => console.warn("[AMS Cron] Academic HR daily sync warning:", e));
+
     return new Response(
       JSON.stringify({
         success: true,

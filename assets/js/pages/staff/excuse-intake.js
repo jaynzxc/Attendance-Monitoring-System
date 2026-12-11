@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('intakeForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const requestType = document.getElementById('intakeRequestType')?.value || 'excuse';
     const studentId = document.getElementById('intakeStudentSelect')?.value;
     const dateVal = document.getElementById('intakeDate')?.value;
     const reason = (document.getElementById('intakeReason')?.value || '').trim();
@@ -105,11 +106,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     try {
+      const typeLabel = requestType === 'leave' ? 'Leave' : requestType === 'official_business' ? 'Official Business' : 'Front-Desk Intake';
       const { error } = await sb.from('excuse_slips').insert([{
         student_id: studentId,
+        request_type: requestType,
         date_from: dateVal,
         date_to: dateVal,
-        reason: `[Front-Desk Intake] ${reason}`,
+        reason: `[${typeLabel}] ${reason}`,
         status: 'pending'
       }]);
 

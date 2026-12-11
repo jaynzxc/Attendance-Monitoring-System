@@ -95,7 +95,7 @@ serve(async (req: Request) => {
 
     const normalizedScanMethod = (scan_method || "rfid").toLowerCase();
     const scanDateObj = new Date(scanned_at);
-    const dateOnly = scanDateObj.toISOString().split("T")[0];
+    const dateOnly = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(scanDateObj);
 
     // 3. Hardware Authentication / Staff Auth
     const deviceKeyHeader = req.headers.get("x-device-key");
@@ -168,7 +168,7 @@ serve(async (req: Request) => {
         );
       }
 
-      // Lookup active session by session_token
+      // Lookup active session by session_token (or active session_id if token just rotated)
       const { data: sessionByToken, error: tokenErr } = await supabase
         .from("attendance_sessions")
         .select("*, sections(id, name)")
@@ -176,7 +176,34 @@ serve(async (req: Request) => {
         .eq("status", "active")
         .maybeSingle();
 
-      if (tokenErr || !sessionByToken) {
+      let resolvedQrSession = sessionByToken;
+      if (!resolvedQrSession && session_id) {
+        const { data: sessionById } = await supabase
+          .from("attendance_sessions")
+          .select("*, sections(id, name)")
+          .eq("id", session_id)
+          .eq("status", "active")
+          .maybeSingle();
+        resolvedQrSession = sessionById;
+      }
+
+      if (!resolvedQrSession && payload.ams_auth === "bcp_ams_admin_station" && authenticatedCallerId) {
+        // Faculty / Admin Station QR Pass (campus-wide session without a section_id row in attendance_sessions)
+        const nowMs = Date.now();
+        resolvedQrSession = {
+          id: null,
+          section_id: null,
+          device_id: null,
+          scan_method: "qr",
+          session_token: session_token.trim(),
+          present_cutoff: new Date(nowMs + 20 * 60000).toISOString(),
+          session_end: new Date(nowMs + 30 * 60000).toISOString(),
+          status: "active",
+          sections: { id: null, name: "Campus Faculty Station" },
+        };
+      }
+
+      if ((tokenErr && !resolvedQrSession) || !resolvedQrSession) {
         // Log invalid QR scan attempt
         await supabase.from("audit_log").insert([
           {
@@ -197,7 +224,7 @@ serve(async (req: Request) => {
         );
       }
 
-      activeSession = sessionByToken;
+      activeSession = resolvedQrSession;
     } else {
       // RFID Scan Method
       if (session_id) {
@@ -357,8 +384,8 @@ serve(async (req: Request) => {
       );
     }
 
-    // 7. Geolocation Proximity Check for Dynamic QR (Dual Anti-Buddy-Punch Layer 2)
-    if (normalizedScanMethod === "qr") {
+    // 7. Geolocation Proximity Check for Dynamic QR (Dual Anti-Buddy-Punch Layer 2 — Students)
+    if (normalizedScanMethod === "qr" && userProfile.role === "student") {
       if (student_lat == null || student_lng == null) {
         await supabase.from("audit_log").insert([
           {
@@ -471,8 +498,11 @@ serve(async (req: Request) => {
       .order("scanned_at", { ascending: false })
       .limit(1);
 
-    if (recentLogs && recentLogs.length > 0) {
-      const lastTap = recentLogs[0];
+    const requestedEvent = (payload.event_type || "").toLowerCase();
+    const lastTap = recentLogs && recentLogs.length > 0 ? recentLogs[0] : null;
+    const isSwitchingToTimeOut = requestedEvent === "time_out" && lastTap?.event_type === "time_in";
+
+    if (lastTap && !isSwitchingToTimeOut) {
       const elapsedSeconds = Math.floor((Date.now() - new Date(lastTap.scanned_at).getTime()) / 1000);
       const remainingSeconds = Math.max(0, cooldownSeconds - elapsedSeconds);
 
@@ -501,23 +531,79 @@ serve(async (req: Request) => {
     const presentCutoffTime = new Date(activeSession.present_cutoff).getTime();
     const scanTimestampMs = scanDateObj.getTime();
 
-    if (userProfile.role === "teacher") {
-      // Check if teacher already has a Time-In for this session
-      const { data: existingTeacherLog } = await supabase
+    if (["teacher", "faculty", "non_teaching"].includes(userProfile.role)) {
+      // Check if teacher already has a Time-In today across any session (Time-In and Time-Out use separate sessions)
+      let existingTeacherLog: any = null;
+      const { data: todayTimeInLog } = await supabase
         .from("attendance_logs")
         .select("id, status, scanned_at")
         .eq("teacher_id", targetUserId)
-        .eq("session_id", activeSession.id)
+        .gte("scanned_at", `${dateOnly}T00:00:00+08:00`)
         .eq("event_type", "time_in")
         .eq("is_voided", false)
+        .order("scanned_at", { ascending: true })
+        .limit(1)
         .maybeSingle();
+      existingTeacherLog = todayTimeInLog;
 
-      if (existingTeacherLog) {
-        // Teacher second tap = Time-Out
+      // Fallback: check attendance_summary in case Time-In was recorded via Manual Override
+      if (!existingTeacherLog) {
+        const { data: todaySummary } = await supabase
+          .from("attendance_summary")
+          .select("id, status, time_in")
+          .eq("user_id", targetUserId)
+          .eq("summary_date", dateOnly)
+          .not("time_in", "is", null)
+          .maybeSingle();
+        if (todaySummary) {
+          existingTeacherLog = {
+            id: todaySummary.id,
+            status: todaySummary.status || "present",
+            scanned_at: todaySummary.time_in,
+          };
+        }
+      }
+
+      const explicitEvent = (payload.event_type || "").toLowerCase();
+
+      if (explicitEvent === "time_in") {
+        if (existingTeacherLog) {
+          return new Response(
+            JSON.stringify({
+              error: "already_timed_in",
+              message: "Already Timed In today. Please scan a Time-Out QR pass to check out.",
+              feedback: { led: "yellow", buzzer: "double_beep" },
+            }),
+            { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        eventType = "time_in";
+        if (scanTimestampMs > presentCutoffTime) {
+          attendanceStatus = "late";
+          minutesLate = Math.max(0, Math.floor((scanTimestampMs - presentCutoffTime) / 60000));
+        } else {
+          attendanceStatus = "present";
+          minutesLate = 0;
+        }
+      } else if (explicitEvent === "time_out") {
+        if (!existingTeacherLog) {
+          return new Response(
+            JSON.stringify({
+              error: "missing_time_in",
+              message: "Cannot record Time-Out without a prior Time-In scan today.",
+              feedback: { led: "red", buzzer: "long_beep" },
+            }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+        eventType = "time_out";
+        attendanceStatus = existingTeacherLog.status as "present" | "late";
+      } else if (existingTeacherLog) {
+        // RFID / implicit second tap = Time-Out
         eventType = "time_out";
         attendanceStatus = existingTeacherLog.status as "present" | "late";
       } else {
-        // Teacher first tap = Time-In
+        // RFID / implicit first tap = Time-In
         eventType = "time_in";
         if (scanTimestampMs > presentCutoffTime) {
           attendanceStatus = "late";
@@ -554,7 +640,7 @@ serve(async (req: Request) => {
       student_lng: student_lng || null,
     };
 
-    if (userProfile.role === "teacher") {
+    if (["teacher", "faculty", "non_teaching"].includes(userProfile.role)) {
       logInsertData.teacher_id = targetUserId;
     } else {
       logInsertData.student_id = targetUserId;
@@ -614,6 +700,31 @@ serve(async (req: Request) => {
           section_id: activeSession.section_id,
         },
       }).catch((e) => console.warn("[AMS Scan Ingest] SMS async dispatch warning:", e));
+    }
+
+    // 13b. Side Effect: Push to Academic HR (Neon) for Faculty / Personnel (awaited so Deno doesn't cancel it)
+    if (["teacher", "faculty", "non_teaching"].includes((userProfile.role || "").toLowerCase())) {
+      try {
+        const hrSyncRes = await fetch(`${supabaseUrl}/functions/v1/hr-neon-sync`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${supabaseServiceKey}`,
+            apikey: supabaseServiceKey,
+          },
+          body: JSON.stringify({
+            action: "push_attendance",
+            date: dateOnly,
+            user_id: targetUserId,
+          }),
+        });
+        if (!hrSyncRes.ok) {
+          const errBody = await hrSyncRes.text().catch(() => "");
+          console.error(`[AMS Scan Ingest] hr-neon-sync HTTP ${hrSyncRes.status}:`, errBody);
+        }
+      } catch (e) {
+        console.warn("[AMS Scan Ingest] Academic HR sync warning:", e);
+      }
     }
 
     const durationMs = Date.now() - startTime;

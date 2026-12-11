@@ -241,10 +241,10 @@ export const attendanceApi = {
         query = query.or('is_voided.is.null,is_voided.eq.false');
       }
       if (filters.dateFrom) {
-        query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
+        query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
       }
       if (filters.dateTo) {
-        query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+        query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
       }
 
       query = query
@@ -254,13 +254,10 @@ export const attendanceApi = {
       const { data, count, error } = await query;
       if (error) throw error;
 
-      if (data && data.length > 0) {
-        return { data, count: count || data.length };
-      }
-      return this._getMockAttendanceLogs(filters, page, pageSize);
+      return { data: data || [], count: count || 0 };
     } catch (err) {
-      console.warn('[AMS API] getAttendanceLogs fallback to mock:', err);
-      return this._getMockAttendanceLogs(filters, page, pageSize);
+      console.error('[AMS API] getAttendanceLogs error:', err);
+      return { data: [], count: 0 };
     }
   },
 
@@ -478,8 +475,8 @@ export const attendanceApi = {
         `)
         .eq('teacher_id', teacherId);
 
-      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
-      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
+      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
 
       const { data: logs, error: logsErr } = await query.order('scanned_at', { ascending: false });
       if (logsErr) throw logsErr;
@@ -567,7 +564,7 @@ export const attendanceApi = {
           .from('attendance_logs')
           .select('status')
           .eq('section_id', sec.id)
-          .gte('scanned_at', `${sevenDaysAgo}T00:00:00`);
+          .gte('scanned_at', `${sevenDaysAgo}T00:00:00+08:00`);
 
         if (sums && sums.length > 0) {
           const total = sums.length;
@@ -691,8 +688,8 @@ export const attendanceApi = {
         `)
         .eq('student_id', studentId);
 
-      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00`);
-      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59`);
+      if (filters.dateFrom) query = query.gte('scanned_at', `${filters.dateFrom}T00:00:00+08:00`);
+      if (filters.dateTo) query = query.lte('scanned_at', `${filters.dateTo}T23:59:59+08:00`);
       if (filters.scanMethod) query = query.eq('scan_method', filters.scanMethod.toLowerCase());
 
       const { data: logs, error: logsErr } = await query.order('scanned_at', { ascending: false });
@@ -956,8 +953,8 @@ export const attendanceApi = {
           device:scan_devices!device_id ( id, device_code, location )
         `)
         .eq('teacher_id', teacherId)
-        .gte('scanned_at', `${date}T00:00:00`)
-        .lte('scanned_at', `${date}T23:59:59`)
+        .gte('scanned_at', `${date}T00:00:00+08:00`)
+        .lte('scanned_at', `${date}T23:59:59+08:00`)
         .order('scanned_at', { ascending: false });
 
       if (error) throw error;
@@ -1014,8 +1011,8 @@ export const attendanceApi = {
           device:device_id ( id, device_code, location )
         `)
         .eq('student_id', studentId)
-        .gte('scanned_at', `${date}T00:00:00`)
-        .lte('scanned_at', `${date}T23:59:59`)
+        .gte('scanned_at', `${date}T00:00:00+08:00`)
+        .lte('scanned_at', `${date}T23:59:59+08:00`)
         .order('scanned_at', { ascending: false });
 
       if (error) throw error;
@@ -1194,7 +1191,36 @@ export const attendanceApi = {
           ) {
             throw new Error(errMsg);
           }
-          console.warn('[AMS API] fn_start_attendance_session RPC returned error, using fallback session:', error);
+          console.warn('[AMS API] fn_start_attendance_session RPC returned error, inserting directly:', error);
+        }
+
+        // Direct table insert fallback so session exists in Supabase for mobile QR scanning
+        const directToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
+        const now = Date.now();
+        const { data: insertedSess, error: insErr } = await sb
+          .from('attendance_sessions')
+          .insert([{
+            section_id: sectionId,
+            device_id: deviceId,
+            scan_method: scanMethod,
+            session_token: directToken,
+            session_start: new Date(now).toISOString(),
+            present_cutoff: new Date(now + 20 * 60000).toISOString(),
+            session_end: new Date(now + 30 * 60000).toISOString(),
+            status: 'active',
+            teacher_lat: teacherLat,
+            teacher_lng: teacherLng
+          }])
+          .select()
+          .single();
+
+        if (!insErr && insertedSess) {
+          const res = { ...insertedSess, session_type: sessionType };
+          try {
+            if (sectionId) localStorage.setItem(`ams_active_session_${sectionId}`, JSON.stringify(res));
+            localStorage.setItem('ams_last_active_session', JSON.stringify(res));
+          } catch(e) {}
+          return res;
         }
       } catch (rpcErr) {
         if (rpcErr.message && (
@@ -1250,11 +1276,10 @@ export const attendanceApi = {
           p_actor_id: actorId
         });
         if (!error && data) {
-          try {
-            localStorage.removeItem('ams_last_active_session');
-          } catch(e) {}
+          try { localStorage.removeItem('ams_last_active_session'); } catch(e) {}
           return data;
         }
+        await sb.from('attendance_sessions').update({ status: 'closed' }).eq('id', sessionId);
       } catch (e) {
         console.warn('[AMS API] closeSession RPC warning:', e);
       }
@@ -1280,18 +1305,23 @@ export const attendanceApi = {
    */
   async rotateQrToken(sessionId) {
     const sb = getSupabase();
+    const newToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
     if (sb) {
       try {
         const { data, error } = await sb.rpc('fn_rotate_session_qr_token', {
           p_session_id: sessionId
         });
         if (!error && data) return data;
+        // Direct update fallback so phone scan-ingest validates the rotated token
+        await sb
+          .from('attendance_sessions')
+          .update({ session_token: newToken })
+          .eq('id', sessionId);
       } catch (e) {
         console.warn('[AMS API] rotateQrToken RPC warning:', e);
       }
     }
 
-    const newToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
     return { session_id: sessionId, session_token: newToken, qr_last_rotated_at: new Date().toISOString() };
   },
 
@@ -1357,24 +1387,78 @@ export const attendanceApi = {
    */
   async manualAttendanceOverride(params) {
     const sb = getSupabase();
-    if (sb) {
-      try {
-        const { data, error } = await sb.rpc('fn_manual_attendance_override', {
-          p_user_id: params.user_id || params.studentId || params.userId,
-          p_section_id: params.section_id || params.sectionId || null,
-          p_session_id: params.session_id || params.sessionId || null,
-          p_status: params.status || 'present',
-          p_reason: params.reason || 'Manual correction',
-          p_actor_id: params.actor_id || params.teacherId || null
-        });
+    if (!sb) throw new Error('Supabase client unavailable');
 
-        if (!error && data) return data;
-      } catch (e) {
-        console.warn('[AMS API] manualAttendanceOverride RPC warning:', e);
+    const targetId = params.user_id || params.studentId || params.userId;
+    const targetStatus = (params.status || 'present').toLowerCase();
+    const dateStr = params.date || new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
+
+    if (!targetId) throw new Error('Target user ID is required.');
+
+    if (params.isTeacher) {
+      const eventType = (params.eventType || 'time_in').toLowerCase();
+      const { error: logErr } = await sb.from('attendance_logs').insert([{
+        teacher_id: targetId,
+        section_id: params.section_id || params.sectionId || null,
+        scanned_at: nowIso,
+        event_type: eventType,
+        scan_method: 'manual',
+        status: targetStatus
+      }]);
+      if (logErr) throw logErr;
+
+      if (eventType === 'time_out') {
+        const { data: existingSum } = await sb
+          .from('attendance_summary')
+          .select('id')
+          .eq('user_id', targetId)
+          .eq('summary_date', dateStr)
+          .maybeSingle();
+
+        if (existingSum) {
+          const { error: updErr } = await sb
+            .from('attendance_summary')
+            .update({ time_out: nowIso })
+            .eq('id', existingSum.id);
+          if (updErr) throw updErr;
+        } else {
+          const { error: insErr } = await sb.from('attendance_summary').insert([{
+            user_id: targetId,
+            summary_date: dateStr,
+            time_out: nowIso,
+            status: targetStatus,
+            minutes_late: 0,
+            scan_method: 'manual'
+          }]);
+          if (insErr) throw insErr;
+        }
+      } else {
+        const { error: sumErr } = await sb.from('attendance_summary').upsert(
+          [{
+            user_id: targetId,
+            summary_date: dateStr,
+            time_in: (targetStatus === 'absent' || targetStatus === 'excused') ? null : nowIso,
+            status: targetStatus,
+            minutes_late: 0,
+            scan_method: 'manual'
+          }],
+          { onConflict: 'user_id,summary_date' }
+        );
+        if (sumErr) throw sumErr;
       }
+
+      return { success: true, status: targetStatus, event_type: eventType, is_manual: true };
     }
 
-    return { success: true, status: params.status, is_manual: true };
+    const { data, error } = await sb.rpc('fn_manual_attendance_override', {
+      p_student_id: targetId,
+      p_section_id: params.section_id || params.sectionId || null,
+      p_status: targetStatus,
+      p_reason: params.reason || 'Manual correction'
+    });
+    if (error) throw error;
+    return data || { success: true, status: targetStatus, is_manual: true };
   },
 
   /**

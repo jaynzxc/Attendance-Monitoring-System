@@ -5,6 +5,11 @@
 
 import { requireRole } from '../../lib/rbac-guard.js';
 import { getSupabase } from '../../lib/supabaseClient.js';
+import { attendanceApi } from '../../api/attendanceApi.js';
+import { renderTrendChart, renderRadialAttendanceChart } from '../../components/charts.js';
+
+let cachedSaCounts = { present: 0, late: 0, absent: 0, excused: 0 };
+let cachedSaTrend = null;
 
 function createCell(text, className = '') {
   const td = document.createElement('td');
@@ -129,10 +134,48 @@ async function loadSuperAdminOverview() {
       document.getElementById('kpiAlertsCount').textContent = String(alertsCount ?? 0);
       document.getElementById('kpiAlertsSub').textContent = 'Total logged SMS & email alerts';
     }
+
+    // 5. Attendance Analytics & Charts (Live Data)
+    const kpis = await attendanceApi.getDailyKpis();
+    const present = Number(kpis?.present_today) || 0;
+    const late = Number(kpis?.late_today) || 0;
+    const absent = Number(kpis?.absent_today) || 0;
+    const excused = Number(kpis?.excused_today) || 0;
+    const totalEnrolled = Number(kpis?.total_enrolled) || 0;
+    const totalLogged = present + late + absent + excused;
+    const rate = Number(kpis?.attendance_rate) || 0;
+
+    cachedSaCounts = { present, late, absent, excused };
+
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setEl('saTotalEnrolled', totalEnrolled.toLocaleString());
+    setEl('sa-donut-present', present.toLocaleString());
+    setEl('sa-donut-late', late.toLocaleString());
+    setEl('sa-donut-absent', absent.toLocaleString());
+    setEl('sa-donut-excused', excused.toLocaleString());
+    setEl('saTotalLogged', totalLogged.toLocaleString());
+    setEl('saAttendanceRatePct', `${rate.toFixed(1)}%`);
+
+    renderRadialAttendanceChart('saStatusDonutChart', cachedSaCounts);
+
+    const trend = await attendanceApi.get5WeekTrend();
+    cachedSaTrend = trend;
+    if (trend && Array.isArray(trend.rates) && trend.rates.length > 0) {
+      const latestRate = trend.rates[trend.rates.length - 1];
+      setEl('saTrendCurrentAvg', `${Number(latestRate || 0).toFixed(1)}%`);
+    } else {
+      setEl('saTrendCurrentAvg', `${rate.toFixed(1)}%`);
+    }
+    renderTrendChart('saTrendChart', cachedSaTrend);
   } catch (err) {
     console.error('[Super Admin Overview] Failed to load metrics:', err);
   }
 }
+
+window.addEventListener('theme-changed', () => {
+  renderRadialAttendanceChart('saStatusDonutChart', cachedSaCounts);
+  if (cachedSaTrend) renderTrendChart('saTrendChart', cachedSaTrend);
+});
 
 document.addEventListener('DOMContentLoaded', async () => {
   await requireRole(['super_admin']);
