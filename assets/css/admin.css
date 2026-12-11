@@ -535,6 +535,43 @@
   .sidebar.mobile-open {
     transform: translateX(0) !important;
   }
+  .main {
+    padding: 14px 12px !important;
+  }
+  .appbar {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+  .pagehead {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+  .toolbar,
+  .filter-group {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .toolbar .search-box,
+  .toolbar .select-field,
+  .toolbar .input-field {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+@media (max-width: 480px) {
+  .appbar .pf-info {
+    display: none !important;
+  }
+  .kpis {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* Institutional Brand Logo */
