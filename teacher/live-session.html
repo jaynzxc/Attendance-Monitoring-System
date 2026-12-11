@@ -336,51 +336,41 @@
           </div>
         </div>
 
-        <!-- Filter & Search Toolbar (Matching Admin Teacher Attendance) -->
-        <div class="card p-4 mb-6">
-          <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-3">
-              <!-- Attendance Date -->
-              <div class="flex flex-col gap-1">
-                <label for="attendanceDate" class="text-xs font-semibold" style="color:var(--text-2);">Date</label>
-                <input type="date" id="attendanceDate" class="px-3 py-2 text-sm rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1);">
-              </div>
-
-              <!-- Status Filter -->
-              <div class="flex flex-col gap-1">
-                <label for="filterStudentStatus" class="text-xs font-semibold" style="color:var(--text-2);">Status</label>
-                <select id="filterStudentStatus" class="px-3 py-2 text-sm rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1); min-width: 140px;">
-                  <option value="">All Statuses</option>
-                  <option value="present">Present (Time-In)</option>
-                  <option value="late">Late (Tardy)</option>
-                  <option value="absent">Absent / Unmarked</option>
-                  <option value="excused">Excused</option>
-                </select>
-              </div>
-
-              <!-- Scan Method Filter -->
-              <div class="flex flex-col gap-1">
-                <label for="filterStudentMethod" class="text-xs font-semibold" style="color:var(--text-2);">Scan Method</label>
-                <select id="filterStudentMethod" class="px-3 py-2 text-sm rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1); min-width: 130px;">
-                  <option value="">All Methods</option>
-                  <option value="rfid">RFID Card</option>
-                  <option value="qr">QR Code</option>
-                  <option value="manual">Manual Fallback</option>
-                </select>
+        <!-- Filter & Search Toolbar (Search First, Single Row) -->
+        <div class="card p-3 mb-6">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <div style="flex:1 1 180px; min-width:150px; max-width:240px;">
+              <label for="studentSearchInput" class="sr-only">Search Student</label>
+              <div style="position:relative;">
+                <input type="text" id="studentSearchInput" placeholder="Name or Student ID..." class="pr-2.5 py-1.5 text-xs rounded-lg border focus:outline-none" style="width:100%; padding-left:30px; background:var(--surface); border-color:var(--border); color:var(--text-1); height:34px;">
+                <svg width="14" height="14" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text-3); pointer-events:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
               </div>
             </div>
-
-            <!-- Search Student -->
-            <div class="flex flex-col gap-1 w-full md:w-64">
-              <label for="studentSearchInput" class="text-xs font-semibold" style="color:var(--text-2);">Search Student</label>
-              <div class="relative">
-                <input type="text" id="studentSearchInput" placeholder="Name or Student ID..." class="w-full pl-9 pr-3 py-2 text-sm rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1);">
-                <svg class="w-4 h-4 absolute left-3 top-2.5" style="color:var(--text-3);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              </div>
+            <div style="flex:0 0 auto;">
+              <label for="filterStudentStatus" class="sr-only">Status</label>
+              <select id="filterStudentStatus" class="px-2.5 py-1.5 text-xs rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1); width:135px; height:34px;">
+                <option value="">All Statuses</option>
+                <option value="present">Present (Time-In)</option>
+                <option value="late">Late (Tardy)</option>
+                <option value="absent">Absent / Unmarked</option>
+                <option value="excused">Excused</option>
+              </select>
+            </div>
+            <div style="flex:0 0 auto;">
+              <label for="filterStudentMethod" class="sr-only">Scan Method</label>
+              <select id="filterStudentMethod" class="px-2.5 py-1.5 text-xs rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1); width:124px; height:34px;">
+                <option value="">All Methods</option>
+                <option value="rfid">RFID Card</option>
+                <option value="qr">QR Code</option>
+                <option value="manual">Manual Fallback</option>
+              </select>
+            </div>
+            <div style="flex:0 0 auto; margin-left:auto;">
+              <label for="attendanceDate" class="sr-only">Date</label>
+              <input type="date" id="attendanceDate" class="px-2.5 py-1.5 text-xs rounded-lg border focus:outline-none" style="background:var(--surface); border-color:var(--border); color:var(--text-1); width:132px; height:34px;">
             </div>
           </div>
         </div>
-
         <!-- Consolidated Section Attendance Ledger (Matching Admin Teacher Attendance) -->
         <div class="card overflow-hidden">
           <div class="p-4 border-b ledger-card-header flex items-center justify-between" style="border-color:var(--border);">
