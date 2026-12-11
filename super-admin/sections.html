@@ -170,66 +170,6 @@
           </div>
         </div>
 
-        <!-- Assign Faculty Class Schedule (Syncs to Academic HR ClassSchedule) -->
-        <section class="card" style="margin-bottom:16px; padding:14px 18px;">
-          <div style="margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-            <div style="display:flex; align-items:baseline; gap:10px; flex-wrap:wrap;">
-              <h3 style="margin:0; font-size:14px; font-weight:700;">Assign Faculty Class Schedule</h3>
-              <span class="sub" style="margin:0; font-size:11.5px;">Syncs directly to Academic HR <code>ClassSchedule</code></span>
-            </div>
-          </div>
-          <form id="classScheduleForm" style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
-            <div style="flex:1 1 155px; min-width:135px;">
-              <label for="schedTeacherSelect" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Faculty *</label>
-              <select id="schedTeacherSelect" class="select-field" style="width:100%; padding:6px 8px; font-size:12px;" required>
-                <option value="">Select faculty...</option>
-              </select>
-            </div>
-            <div style="flex:0 1 110px; min-width:100px;">
-              <label for="schedSectionSelect" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Section *</label>
-              <select id="schedSectionSelect" class="select-field" style="width:100%; padding:6px 8px; font-size:12px;" required>
-                <option value="">Section...</option>
-              </select>
-            </div>
-            <div style="flex:1 1 125px; min-width:110px;">
-              <label for="schedSubjectInput" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Subject *</label>
-              <input type="text" id="schedSubjectInput" class="input-field" style="width:100%; padding:6px 8px; font-size:12px;" placeholder="e.g., Capstone" required>
-            </div>
-            <div style="flex:0 1 100px; min-width:92px;">
-              <label for="schedDaySelect" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Day *</label>
-              <select id="schedDaySelect" class="select-field" style="width:100%; padding:6px 8px; font-size:12px;" required>
-                <option value="Monday">Monday</option>
-                <option value="Tuesday">Tuesday</option>
-                <option value="Wednesday">Wednesday</option>
-                <option value="Thursday">Thursday</option>
-                <option value="Friday">Friday</option>
-                <option value="Saturday">Saturday</option>
-              </select>
-            </div>
-            <div style="flex:0 0 100px;">
-              <label for="schedStartTime" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Start *</label>
-              <input type="time" id="schedStartTime" class="input-field" style="width:100%; padding:6px 6px; font-size:12px;" value="08:00" required>
-            </div>
-            <div style="flex:0 0 100px;">
-              <label for="schedEndTime" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">End *</label>
-              <input type="time" id="schedEndTime" class="input-field" style="width:100%; padding:6px 6px; font-size:12px;" value="10:00" required>
-            </div>
-            <div style="flex:0 1 100px; min-width:85px;">
-              <label for="schedBuildingInput" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Building</label>
-              <input type="text" id="schedBuildingInput" class="input-field" style="width:100%; padding:6px 8px; font-size:12px;" placeholder="Main Bldg">
-            </div>
-            <div style="flex:0 1 88px; min-width:78px;">
-              <label for="schedRoomInput" style="display:block; font-size:11px; font-weight:600; color:var(--text-2); margin-bottom:4px;">Room</label>
-              <input type="text" id="schedRoomInput" class="input-field" style="width:100%; padding:6px 8px; font-size:12px;" placeholder="Rm 301">
-            </div>
-            <div style="flex:0 0 auto;">
-              <button type="submit" id="btnAssignSchedule" class="btn-primary" style="padding:7px 14px; font-size:12px; white-space:nowrap;">
-                Assign &amp; Sync
-              </button>
-            </div>
-          </form>
-        </section>
-
         <!-- Sections Table Card -->
         <div class="table-card">
           <div class="table-responsive">

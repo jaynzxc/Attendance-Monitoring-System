@@ -964,7 +964,7 @@ async function openEditSectionModal(secId = null) {
       </div>
 
       <div>
-        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Advisory Teacher</label>
+        <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:var(--text-1);">Assigned Faculty / Advisory Teacher</label>
         <select id="secAdvisor" class="select-field" style="width:100%;">
           <option value="">None / Unassigned</option>
           ${teacherOptions}
@@ -1170,87 +1170,6 @@ async function init() {
 
   document.getElementById('btnCreateSection')?.addEventListener('click', () => openEditSectionModal());
   await loadSections();
-  await initClassScheduleForm();
-}
-
-async function initClassScheduleForm() {
-  const teacherSel = document.getElementById('schedTeacherSelect');
-  const sectionSel = document.getElementById('schedSectionSelect');
-  const form = document.getElementById('classScheduleForm');
-  if (!teacherSel || !sectionSel || !form) return;
-
-  try {
-    const { data: teachers } = await usersApi.getUsers({ role: 'teacher', pageSize: 100 });
-    (teachers || []).forEach((t) => {
-      const opt = document.createElement('option');
-      opt.value = t.id;
-      opt.textContent = `${t.first_name || ''} ${t.last_name || ''} (${t.employee_number || t.email || ''})`.trim();
-      teacherSel.appendChild(opt);
-    });
-  } catch (_) {}
-
-  (allSections || []).forEach((sec) => {
-    const opt = document.createElement('option');
-    opt.value = sec.id;
-    opt.dataset.name = sec.name;
-    opt.textContent = `${sec.name} (${sec.grade_level || ''})`.trim();
-    sectionSel.appendChild(opt);
-  });
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const teacherId = teacherSel.value;
-    const sectionId = sectionSel.value;
-    const sectionName = sectionSel.selectedOptions[0]?.dataset?.name || '';
-    const subject = (document.getElementById('schedSubjectInput')?.value || '').trim();
-    const day = document.getElementById('schedDaySelect')?.value || 'Monday';
-    const startTime = document.getElementById('schedStartTime')?.value || '08:00';
-    const endTime = document.getElementById('schedEndTime')?.value || '10:00';
-    const building = (document.getElementById('schedBuildingInput')?.value || '').trim();
-    const room = (document.getElementById('schedRoomInput')?.value || '').trim();
-    const btn = document.getElementById('btnAssignSchedule');
-
-    if (!teacherId || !sectionId || !subject) {
-      toast.show('Please select Faculty, Section, and Subject.', 'warning');
-      return;
-    }
-
-    if (btn) { btn.disabled = true; btn.textContent = 'Syncing...'; }
-    try {
-      const sb = getSupabase();
-      const subjectLabel = `${subject} (${day} ${startTime}-${endTime}${room ? `, ${room}` : ''})`;
-      if (sb) {
-        await sb.from('teacher_sections').upsert(
-          [{ section_id: sectionId, teacher_id: teacherId, subject: subjectLabel }],
-          { onConflict: 'teacher_id,section_id,subject' }
-        );
-        const { data: hrRes, error: hrErr } = await sb.functions.invoke('hr-neon-sync', {
-          body: {
-            action: 'push_schedule',
-            teacher_id: teacherId,
-            section_name: sectionName,
-            subject,
-            day,
-            start_time: startTime,
-            end_time: endTime,
-            building: building || null,
-            room: room || null
-          }
-        });
-        if (hrErr || hrRes?.success === false) {
-          throw new Error(hrRes?.message || hrErr?.message || 'Failed to sync schedule to Academic HR');
-        }
-      }
-      toast.show(`Schedule assigned & synced to Academic HR ClassSchedule (${day} ${startTime}-${endTime}).`, 'success');
-      document.getElementById('schedSubjectInput').value = '';
-      await loadSections();
-    } catch (err) {
-      console.error('[ClassSchedule Sync Error]:', err);
-      toast.show('Schedule sync failed: ' + (err.message || 'Error'), 'error');
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Assign & Sync'; }
-    }
-  });
 }
 
 if (document.readyState === 'loading') {
