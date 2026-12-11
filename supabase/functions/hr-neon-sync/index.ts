@@ -212,6 +212,76 @@ serve(async (req: Request) => {
         });
       }
 
+      // ACTION 1b: Push Faculty Class Schedule to Neon "ClassSchedule"
+      if (action === "push_schedule") {
+        const teacherId = String(body.teacher_id || "").trim();
+        const sectionName = String(body.section_name || "").trim();
+        const day = String(body.day || "Monday").trim();
+        const startTime = String(body.start_time || "08:00").trim();
+        const endTime = String(body.end_time || "10:00").trim();
+        const room = body.room ? String(body.room).trim() : null;
+        const building = body.building ? String(body.building).trim() : null;
+
+        if (!teacherId) {
+          return jsonResponse({ success: false, error: "missing_teacher", message: "teacher_id is required." }, 400);
+        }
+
+        const { data: teacherRow } = await supabase
+          .from("users")
+          .select("id, email, employee_number, first_name, last_name, role")
+          .eq("id", teacherId)
+          .maybeSingle();
+
+        if (!teacherRow?.email) {
+          return jsonResponse({ success: false, error: "teacher_not_found", message: "Teacher record not found in AMS." }, 404);
+        }
+
+        const emailKey = teacherRow.email.trim().toLowerCase();
+        const facLookup = await pool.query(`SELECT id FROM public."Faculty" WHERE lower(email) = $1 LIMIT 1`, [emailKey]);
+        let neonFacultyId = facLookup.rows[0]?.id;
+
+        if (!neonFacultyId) {
+          neonFacultyId = `ams_fac_${crypto.randomUUID().replace(/-/g, "").slice(0, 17)}`;
+          const empId = `ams_emp_${crypto.randomUUID().replace(/-/g, "").slice(0, 17)}`;
+          const fullName = `${teacherRow.first_name || "Faculty"} ${teacherRow.last_name || "Member"}`.trim();
+          const empNum = (teacherRow.employee_number || `AMS-${neonFacultyId.slice(-6).toUpperCase()}`).trim();
+          const roleType = (teacherRow.role || "").toLowerCase() === "non_teaching" ? "STAFF" : "FACULTY";
+
+          await pool.query(
+            `INSERT INTO public."Faculty"
+               (id, email, password, name, department, "createdAt", "updatedAt", "isSuspended", "emailVerified", "identityVerified", "isOnboarded", "phoneVerified", "lastActive", "roleType")
+             VALUES ($1, $2, 'ams_synced_account', $3, 'Academic Faculty', now(), now(), false, true, false, true, false, now(), $4)`,
+            [neonFacultyId, emailKey, fullName, roleType]
+          );
+          await pool.query(
+            `INSERT INTO public."EmployeeRecord"
+               (id, "employeeNumber", "roleType", "firstName", "lastName", email, "employmentType", status, "facultyId", "createdAt", "updatedAt")
+             VALUES ($1, $2, $3, $4, $5, $6, 'FULL_TIME', 'ACTIVE', $7, now(), now())`,
+            [empId, empNum, roleType, teacherRow.first_name || "Faculty", teacherRow.last_name || "Member", emailKey, neonFacultyId]
+          );
+        }
+
+        const schedId = `ams_sched_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        await pool.query(
+          `INSERT INTO public."ClassSchedule"
+             (id, "facultyId", day, "startTime", "endTime", section, building, room, "approvalStatus", "approvedAt", "createdAt", "updatedAt")
+           VALUES
+             ($1, $2, $3, $4, $5, $6, $7, $8, 'APPROVED', now(), now(), now())`,
+          [schedId, neonFacultyId, day, startTime, endTime, sectionName || null, building, room]
+        );
+
+        return jsonResponse({
+          success: true,
+          action: "push_schedule",
+          schedule_id: schedId,
+          faculty_id: neonFacultyId,
+          day,
+          start_time: startTime,
+          end_time: endTime,
+          section: sectionName,
+        });
+      }
+
       // ACTION 2: Push daily attendance from AMS attendance_summary (+ attendance_logs fallback) to Neon "AttendanceLog"
       let summaryQuery = supabase
         .from("attendance_summary")

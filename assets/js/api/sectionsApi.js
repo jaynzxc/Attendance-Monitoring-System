@@ -277,9 +277,15 @@ export const sectionsApi = {
       return newSec;
     }
 
+    const cleanPayload = {
+      name: sectionData.name,
+      grade_level: sectionData.grade_level || `Year ${sectionData.year_level || 1}`,
+      school_year: sectionData.school_year || sectionData.academic_year || '2026-2027'
+    };
+
     const { data, error } = await sb
       .from('sections')
-      .insert([sectionData])
+      .insert([cleanPayload])
       .select()
       .single();
 
@@ -298,9 +304,16 @@ export const sectionsApi = {
       return sec;
     }
 
+    const cleanUpdates = {};
+    if (updates.name !== undefined) cleanUpdates.name = updates.name;
+    if (updates.grade_level !== undefined) cleanUpdates.grade_level = updates.grade_level;
+    if (updates.school_year !== undefined || updates.academic_year !== undefined) {
+      cleanUpdates.school_year = updates.school_year || updates.academic_year;
+    }
+
     const { data, error } = await sb
       .from('sections')
-      .update(updates)
+      .update(cleanUpdates)
       .eq('id', id)
       .select()
       .single();

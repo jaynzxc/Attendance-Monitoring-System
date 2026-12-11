@@ -203,6 +203,65 @@
             </div>
           </div>
         </div>
+      <!-- Assign Faculty Class Schedule (Syncs to Academic HR ClassSchedule) -->
+        <section class="card" style="margin-top:24px; padding:22px;">
+          <div style="margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0 0 2px;">Assign Faculty Class Schedule</h3>
+              <div class="sub" style="margin:0;">Creates a subject/time schedule in AMS and syncs directly to Academic HR <code>ClassSchedule</code></div>
+            </div>
+          </div>
+          <form id="classScheduleForm" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:14px; align-items:end;">
+            <div>
+              <label for="schedTeacherSelect" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Faculty / Personnel *</label>
+              <select id="schedTeacherSelect" class="select-field" style="width:100%;" required>
+                <option value="">Select faculty...</option>
+              </select>
+            </div>
+            <div>
+              <label for="schedSectionSelect" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Section *</label>
+              <select id="schedSectionSelect" class="select-field" style="width:100%;" required>
+                <option value="">Select section...</option>
+              </select>
+            </div>
+            <div>
+              <label for="schedSubjectInput" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Subject *</label>
+              <input type="text" id="schedSubjectInput" class="input-field" style="width:100%;" placeholder="e.g., Capstone Project" required>
+            </div>
+            <div>
+              <label for="schedDaySelect" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Day *</label>
+              <select id="schedDaySelect" class="select-field" style="width:100%;" required>
+                <option value="Monday">Monday</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday</option>
+                <option value="Saturday">Saturday</option>
+              </select>
+            </div>
+            <div>
+              <label for="schedStartTime" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Start Time *</label>
+              <input type="time" id="schedStartTime" class="input-field" style="width:100%;" value="08:00" required>
+            </div>
+            <div>
+              <label for="schedEndTime" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">End Time *</label>
+              <input type="time" id="schedEndTime" class="input-field" style="width:100%;" value="10:00" required>
+            </div>
+            <div>
+              <label for="schedBuildingInput" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Building</label>
+              <input type="text" id="schedBuildingInput" class="input-field" style="width:100%;" placeholder="e.g., Main Building">
+            </div>
+            <div>
+              <label for="schedRoomInput" style="display:block; font-size:12px; font-weight:600; color:var(--text-2); margin-bottom:6px;">Room</label>
+              <input type="text" id="schedRoomInput" class="input-field" style="width:100%;" placeholder="e.g., Room 301">
+            </div>
+            <div>
+              <button type="submit" id="btnAssignSchedule" class="btn-primary" style="width:100%; justify-content:center;">
+                Assign &amp; Sync Schedule
+              </button>
+            </div>
+          </form>
+        </section>
       </main>
     </div>
   </div>
