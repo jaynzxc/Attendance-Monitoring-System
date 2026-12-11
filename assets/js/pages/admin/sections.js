@@ -99,7 +99,10 @@ function renderSectionsTable() {
           </span>
         </td>
         <td style="font-weight:600; color:var(--text-1);">${sec.grade_level || `${sec.year_level}${sec.year_level === 1 ? 'st' : sec.year_level === 2 ? 'nd' : sec.year_level === 3 ? 'rd' : 'th'} Year`}</td>
-        <td style="color:var(--text-2); font-size:12.5px;">${sec.academic_year || '2026-2027'} · ${sec.semester || '1st Sem'}</td>
+        <td style="color:var(--text-2); font-size:12.5px;">
+          <div>${sec.academic_year || '2026-2027'} · ${sec.semester || '1st Sem'}</div>
+          ${sec.schedule ? `<div style="font-size:11px; color:var(--ch-500); font-weight:600; margin-top:2px;">${sec.schedule}</div>` : ''}
+        </td>
         <td>
           <div style="font-weight:600; color:var(--text-1);">${advisorName}</div>
           <div style="font-size:11px; color:var(--text-3);">${advisorEmail}</div>
@@ -967,6 +970,47 @@ async function openEditSectionModal(secId = null) {
           ${teacherOptions}
         </select>
       </div>
+
+      <div style="padding-top:10px; border-top:1px solid var(--border);">
+        <div style="font-size:12px; font-weight:700; color:var(--text-1); margin-bottom:8px;">Class Schedule &amp; Time (Syncs to Academic HR)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Subject</label>
+            <input type="text" id="secSubject" class="input-field" style="width:100%;" placeholder="e.g. Capstone Project" value="Class Lecture">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Day</label>
+            <select id="secDay" class="select-field" style="width:100%;">
+              <option value="Monday">Monday</option>
+              <option value="Tuesday">Tuesday</option>
+              <option value="Wednesday">Wednesday</option>
+              <option value="Thursday">Thursday</option>
+              <option value="Friday">Friday</option>
+              <option value="Saturday">Saturday</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Start Time</label>
+            <input type="time" id="secStartTime" class="input-field" style="width:100%;" value="08:00">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">End Time</label>
+            <input type="time" id="secEndTime" class="input-field" style="width:100%;" value="10:00">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Building (Optional)</label>
+            <input type="text" id="secBuilding" class="input-field" style="width:100%;" placeholder="e.g. Main Building">
+          </div>
+          <div>
+            <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:4px; color:var(--text-2);">Room (Optional)</label>
+            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="e.g. Room 301">
+          </div>
+        </div>
+      </div>
     </div>
   `;
 
@@ -991,6 +1035,12 @@ async function openEditSectionModal(secId = null) {
           const academic_year = document.getElementById('secAy')?.value.trim();
           const semester = document.getElementById('secSem')?.value;
           const advisor_teacher_id = document.getElementById('secAdvisor')?.value || null;
+          const schedSubject = (document.getElementById('secSubject')?.value || '').trim() || 'Class Lecture';
+          const schedDay = document.getElementById('secDay')?.value || 'Monday';
+          const schedStart = document.getElementById('secStartTime')?.value || '';
+          const schedEnd = document.getElementById('secEndTime')?.value || '';
+          const schedBuilding = (document.getElementById('secBuilding')?.value || '').trim();
+          const schedRoom = (document.getElementById('secRoom')?.value || '').trim();
 
           if (!name || !program_code) {
             toast.show('Please provide both Section Name and Program Code.', 'warning');
@@ -998,6 +1048,7 @@ async function openEditSectionModal(secId = null) {
           }
 
           try {
+            let savedSecId = sec?.id || null;
             if (isEditing) {
               await sectionsApi.updateSection(sec.id, {
                 name,
@@ -1022,13 +1073,44 @@ async function openEditSectionModal(secId = null) {
                 semester,
                 advisor_teacher_id
               });
-              if (newSec?.id && advisor_teacher_id) {
-                await sectionsApi.assignTeacherToSection(newSec.id, advisor_teacher_id);
+              savedSecId = newSec?.id || null;
+              if (savedSecId && advisor_teacher_id) {
+                await sectionsApi.assignTeacherToSection(savedSecId, advisor_teacher_id);
               }
               toast.show(`Section "${name}" created successfully.`, 'success');
             }
+
+            if (savedSecId && advisor_teacher_id && schedStart && schedEnd) {
+              const sb = getSupabase();
+              if (sb) {
+                const subjectLabel = `${schedSubject} (${schedDay} ${schedStart}-${schedEnd}${schedRoom ? `, ${schedRoom}` : ''})`;
+                await sb.from('teacher_sections').upsert(
+                  [{ section_id: savedSecId, teacher_id: advisor_teacher_id, subject: subjectLabel }],
+                  { onConflict: 'teacher_id,section_id,subject' }
+                );
+                const { data: hrRes, error: hrErr } = await sb.functions.invoke('hr-neon-sync', {
+                  body: {
+                    action: 'push_schedule',
+                    teacher_id: advisor_teacher_id,
+                    section_name: name,
+                    subject: schedSubject,
+                    day: schedDay,
+                    start_time: schedStart,
+                    end_time: schedEnd,
+                    building: schedBuilding || null,
+                    room: schedRoom || null
+                  }
+                });
+                if (hrErr || hrRes?.success === false) {
+                  toast.show('Section saved, but HR ClassSchedule sync failed: ' + (hrRes?.message || hrErr?.message || 'Error'), 'warning');
+                } else {
+                  toast.show(`Class schedule (${schedDay} ${schedStart}-${schedEnd}) synced to Academic HR.`, 'success');
+                }
+              }
+            }
+
             Modal.close('sectionModal');
-            loadSections();
+            await loadSections();
           } catch (err) {
             toast.show('Failed to save section: ' + (err.message || 'Error'), 'error');
           }
