@@ -281,24 +281,13 @@ async function loadTeacherRecords() {
     try {
       const sb = getSupabase();
       if (sb) {
-        const [{ data: tsRows }, { data: secRows }, { data: schedRows }] = await Promise.all([
+        const [{ data: tsRows }, { data: schedRows }] = await Promise.all([
           sb.from('teacher_sections').select('teacher_id, subject, section_id, sections:section_id(name)'),
-          sb.from('sections').select('id, name, advisor_teacher_id'),
           sb.from('academic_schedules').select('section_id, start_time, end_time, room')
         ]);
         const schedBySec = new Map();
         (schedRows || []).forEach((sc) => {
           if (!schedBySec.has(sc.section_id)) schedBySec.set(sc.section_id, sc);
-        });
-        (secRows || []).forEach((sec) => {
-          if (sec.advisor_teacher_id) {
-            const sc = schedBySec.get(sec.id);
-            scheduleByTeacher.set(sec.advisor_teacher_id, {
-              sectionName: sec.name,
-              subject: 'Advisory / Lecture',
-              schedule: sc ? `${sc.start_time?.slice(0, 5) || '08:00'} – ${sc.end_time?.slice(0, 5) || '17:00'}${sc.room ? ` (${sc.room})` : ''}` : 'Standard Schedule'
-            });
-          }
         });
         (tsRows || []).forEach((ts) => {
           if (!ts.teacher_id) return;
