@@ -180,9 +180,13 @@ export const sectionsApi = {
         `);
 
       const teacherMap = new Map();
+      const scheduleMap = new Map();
       (teacherSections || []).forEach(ts => {
         if (ts.teacher && !teacherMap.has(ts.section_id)) {
           teacherMap.set(ts.section_id, ts.teacher);
+        }
+        if (ts.subject && ts.subject !== 'Advisory / General' && !scheduleMap.has(ts.section_id)) {
+          scheduleMap.set(ts.section_id, ts.subject);
         }
       });
 
@@ -197,9 +201,11 @@ export const sectionsApi = {
           sb.from('sections').update({ name: bcp.rawCode, grade_level: bcp.yearLevelName }).eq('id', sec.id).then();
         }
 
-        // Program detection
+        // Program detection (from grade_level prefix like "BSCS · Year 1" or section name)
         let program_code = 'BSIT';
-        if (sec.name.toUpperCase().includes('BSIS')) program_code = 'BSIS';
+        const glMatch = String(sec.grade_level || '').match(/^([A-Z]{2,8})\s*·/);
+        if (glMatch) program_code = glMatch[1];
+        else if (sec.name.toUpperCase().includes('BSIS')) program_code = 'BSIS';
         else if (sec.name.toUpperCase().includes('BSCS')) program_code = 'BSCS';
         else if (sec.name.toUpperCase().includes('ACT')) program_code = 'ACT';
         else if (sec.name.toUpperCase().includes('BLIS')) program_code = 'BLIS';
@@ -216,6 +222,7 @@ export const sectionsApi = {
           school_year: sec.school_year || '2026-2027',
           academic_year: sec.school_year || '2026-2027',
           semester: bcp.semester,
+          schedule: scheduleMap.get(sec.id) || null,
           advisor: assignedAdvisor,
           advisor_teacher_id: assignedAdvisor ? assignedAdvisor.id : null,
           active_student_count: countMap.get(sec.id) || 0

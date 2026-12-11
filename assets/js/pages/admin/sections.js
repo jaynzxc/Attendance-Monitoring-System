@@ -916,6 +916,23 @@ async function openEditSectionModal(secId = null) {
   const initialSem = sec ? (sec.semester || '1st Sem') : '1st Sem';
   const initialProg = sec ? (sec.program_code || 'BSIT') : 'BSIT';
 
+  // Parse existing schedule if present, e.g. "Class Lecture (Monday 08:00-10:00, Room 301)"
+  let initSubj = 'Class Lecture';
+  let initDay = 'Monday';
+  let initStart = '08:00';
+  let initEnd = '10:00';
+  let initRoom = '';
+  if (sec?.schedule) {
+    const m = sec.schedule.match(/^(.*?)\s*\((Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\s+(\d{2}:\d{2})-(\d{2}:\d{2})(?:,\s*(.+?))?\)$/);
+    if (m) {
+      initSubj = m[1] || 'Class Lecture';
+      initDay = m[2] || 'Monday';
+      initStart = m[3] || '08:00';
+      initEnd = m[4] || '10:00';
+      initRoom = m[5] || '';
+    }
+  }
+
   const content = `
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
@@ -969,28 +986,28 @@ async function openEditSectionModal(secId = null) {
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Subject</label>
-            <input type="text" id="secSubject" class="input-field" style="width:100%;" placeholder="e.g. Capstone Project" value="Class Lecture">
+            <input type="text" id="secSubject" class="input-field" style="width:100%;" placeholder="e.g. Capstone Project" value="${initSubj}">
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Day</label>
             <select id="secDay" class="select-field" style="width:100%;">
-              <option value="Monday">Monday</option>
-              <option value="Tuesday">Tuesday</option>
-              <option value="Wednesday">Wednesday</option>
-              <option value="Thursday">Thursday</option>
-              <option value="Friday">Friday</option>
-              <option value="Saturday">Saturday</option>
+              <option value="Monday" ${initDay === 'Monday' ? 'selected' : ''}>Monday</option>
+              <option value="Tuesday" ${initDay === 'Tuesday' ? 'selected' : ''}>Tuesday</option>
+              <option value="Wednesday" ${initDay === 'Wednesday' ? 'selected' : ''}>Wednesday</option>
+              <option value="Thursday" ${initDay === 'Thursday' ? 'selected' : ''}>Thursday</option>
+              <option value="Friday" ${initDay === 'Friday' ? 'selected' : ''}>Friday</option>
+              <option value="Saturday" ${initDay === 'Saturday' ? 'selected' : ''}>Saturday</option>
             </select>
           </div>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:8px;">
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Start Time</label>
-            <input type="time" id="secStartTime" class="input-field" style="width:100%;" value="08:00">
+            <input type="time" id="secStartTime" class="input-field" style="width:100%;" value="${initStart}">
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">End Time</label>
-            <input type="time" id="secEndTime" class="input-field" style="width:100%;" value="10:00">
+            <input type="time" id="secEndTime" class="input-field" style="width:100%;" value="${initEnd}">
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Building</label>
@@ -998,7 +1015,7 @@ async function openEditSectionModal(secId = null) {
           </div>
           <div>
             <label style="display:block; font-size:11.5px; font-weight:600; margin-bottom:3px; color:var(--text-2);">Room</label>
-            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="Room 301">
+            <input type="text" id="secRoom" class="input-field" style="width:100%;" placeholder="Room 301" value="${initRoom}">
           </div>
         </div>
       </div>
@@ -1040,45 +1057,36 @@ async function openEditSectionModal(secId = null) {
 
           try {
             let savedSecId = sec?.id || null;
+            const gradeLevelPayload = `${program_code.toUpperCase()} · Year ${year_level}`;
+            const hasSchedule = !!(advisor_teacher_id && schedStart && schedEnd);
+            const subjectLabel = hasSchedule
+              ? `${schedSubject} (${schedDay} ${schedStart}-${schedEnd}${schedRoom ? `, ${schedRoom}` : ''})`
+              : 'Advisory / General';
+
             if (isEditing) {
               await sectionsApi.updateSection(sec.id, {
                 name,
-                program_code,
-                year_level,
-                grade_level: `Year ${year_level}`,
-                academic_year,
-                school_year: academic_year,
-                semester,
-                advisor_teacher_id
+                grade_level: gradeLevelPayload,
+                school_year: academic_year
               });
-              await sectionsApi.assignTeacherToSection(sec.id, advisor_teacher_id);
+              await sectionsApi.assignTeacherToSection(sec.id, advisor_teacher_id, subjectLabel);
               toast.show(`Section "${name}" updated successfully.`, 'success');
             } else {
               const newSec = await sectionsApi.createSection({
                 name,
-                program_code,
-                year_level,
-                grade_level: `Year ${year_level}`,
-                academic_year,
-                school_year: academic_year,
-                semester,
-                advisor_teacher_id
+                grade_level: gradeLevelPayload,
+                school_year: academic_year
               });
               savedSecId = newSec?.id || null;
               if (savedSecId && advisor_teacher_id) {
-                await sectionsApi.assignTeacherToSection(savedSecId, advisor_teacher_id);
+                await sectionsApi.assignTeacherToSection(savedSecId, advisor_teacher_id, subjectLabel);
               }
               toast.show(`Section "${name}" created successfully.`, 'success');
             }
 
-            if (savedSecId && advisor_teacher_id && schedStart && schedEnd) {
+            if (savedSecId && hasSchedule) {
               const sb = getSupabase();
               if (sb) {
-                const subjectLabel = `${schedSubject} (${schedDay} ${schedStart}-${schedEnd}${schedRoom ? `, ${schedRoom}` : ''})`;
-                await sb.from('teacher_sections').upsert(
-                  [{ section_id: savedSecId, teacher_id: advisor_teacher_id, subject: subjectLabel }],
-                  { onConflict: 'teacher_id,section_id,subject' }
-                );
                 const { data: hrRes, error: hrErr } = await sb.functions.invoke('hr-neon-sync', {
                   body: {
                     action: 'push_schedule',
