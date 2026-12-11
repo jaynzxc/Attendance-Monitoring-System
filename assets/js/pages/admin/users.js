@@ -1095,6 +1095,19 @@ async function init() {
     }, 280);
   });
 
+  document.getElementById('btnResetUserFilters')?.addEventListener('click', () => {
+    const searchEl = document.getElementById('searchUser');
+    const roleEl = document.getElementById('filterRole');
+    const secEl = document.getElementById('filterSection');
+    const statusEl = document.getElementById('filterStatus');
+    if (searchEl) searchEl.value = '';
+    if (roleEl) roleEl.value = '';
+    if (secEl) secEl.value = '';
+    if (statusEl) statusEl.value = '';
+    currentPage = 0;
+    loadUsers();
+  });
+
   document.getElementById('btnCreateUser')?.addEventListener('click', openCreateUserModal);
 
   // Initial load
