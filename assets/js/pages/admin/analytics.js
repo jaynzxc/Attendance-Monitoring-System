@@ -476,7 +476,7 @@ function trainAdminPredictiveModel(logs) {
   const fitEl = document.getElementById('aiModelFit');
   const sampleEl = document.getElementById('aiSampleCount');
 
-  if (statusEl) statusEl.textContent = n > 0 ? 'Trained (OLS)' : 'Baseline Ready';
+  if (statusEl) statusEl.textContent = n > 0 ? 'Auto-Trained (OLS)' : 'Baseline Ready';
   if (forecastEl) forecastEl.textContent = `${forecastRate}%`;
   if (fitEl) fitEl.textContent = r2.toFixed(2);
   if (sampleEl) sampleEl.textContent = `${(logs || []).length} logs (${n} day${n === 1 ? '' : 's'})`;
