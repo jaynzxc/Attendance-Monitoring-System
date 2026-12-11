@@ -231,13 +231,13 @@ function renderDropdownContent(container) {
         </svg>
         <span>Profile</span>
       </button>
-      ${(role === 'super_admin' || window.location.pathname.toLowerCase().includes('/super-admin/')) ? `
+      ${(role === 'super_admin' || window.location.pathname.toLowerCase().includes('/super-admin/') || role === 'admin' || window.location.pathname.toLowerCase().includes('/admin/')) ? `
       <button type="button" class="profile-menu-item" id="amsMenuSettings" role="menuitem">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
           <circle cx="12" cy="12" r="3"/>
           <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>
         </svg>
-        <span>System Settings</span>
+        <span>${(role === 'super_admin' || window.location.pathname.toLowerCase().includes('/super-admin/')) ? 'System Settings' : 'Settings'}</span>
       </button>` : ''}
 
       <!-- Minimal Divider -->
@@ -289,7 +289,12 @@ function renderDropdownContent(container) {
   container.querySelector('#amsMenuSettings')?.addEventListener('click', () => {
     closeProfileDropdown();
     const path = window.location.pathname.toLowerCase();
-    window.location.href = path.includes('/super-admin/') ? 'settings.html' : '../super-admin/settings.html';
+    const role = (currentUser?.role || '').toLowerCase();
+    if (path.includes('/super-admin/') || role === 'super_admin') {
+      window.location.href = path.includes('/super-admin/') ? 'settings.html' : '../super-admin/settings.html';
+    } else {
+      window.location.href = path.includes('/admin/') ? 'settings.html' : '../admin/settings.html';
+    }
   });
 
   container.querySelector('#amsMenuLogout')?.addEventListener('click', (e) => {
