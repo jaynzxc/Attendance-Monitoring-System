@@ -261,6 +261,13 @@ serve(async (req: Request) => {
           );
         }
 
+        if (sectionName) {
+          await pool.query(
+            `DELETE FROM public."ClassSchedule" WHERE section = $1 AND id LIKE 'ams_sched_%'`,
+            [sectionName]
+          );
+        }
+
         const schedId = `ams_sched_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
         await pool.query(
           `INSERT INTO public."ClassSchedule"
