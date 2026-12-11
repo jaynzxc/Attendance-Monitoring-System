@@ -355,7 +355,7 @@ serve(async (req: Request) => {
         };
         if (l.event_type === "time_out") {
           cur.time_out = l.scanned_at;
-        } else if (!cur.time_in) {
+        } else if (!cur.time_in && !["absent", "excused", "leave", "on_leave"].includes((l.status || "").toLowerCase())) {
           cur.time_in = l.scanned_at;
           cur.status = l.status || cur.status;
         }
@@ -437,11 +437,12 @@ serve(async (req: Request) => {
         }
 
         const st = (row.status || "present").toLowerCase();
-        const checkInAt = row.time_in ? new Date(row.time_in).toISOString() : null;
-        const checkOutAt = row.time_out ? new Date(row.time_out).toISOString() : null;
+        const isAbsentOrLeave = ["absent", "excused", "leave", "on_leave", "ob"].includes(st);
+        const checkInAt = (!isAbsentOrLeave && row.time_in) ? new Date(row.time_in).toISOString() : null;
+        const checkOutAt = (!isAbsentOrLeave && row.time_out) ? new Date(row.time_out).toISOString() : null;
 
         let minutesWorked = 0;
-        if (row.time_in && row.time_out) {
+        if (!isAbsentOrLeave && row.time_in && row.time_out) {
           minutesWorked = Math.max(0, Math.round((new Date(row.time_out).getTime() - new Date(row.time_in).getTime()) / 60000));
         }
 
@@ -451,9 +452,10 @@ serve(async (req: Request) => {
           roomLabel = "ABSENT - Missed Shift";
           roomVerified = false;
           minutesWorked = 0;
-        } else if (st === "excused") {
-          roomLabel = "Approved Leave / OB";
+        } else if (isAbsentOrLeave) {
+          roomLabel = "LEAVE / EXCUSED - Approved Leave / OB";
           roomVerified = true;
+          minutesWorked = 0;
         }
 
         const existingRes = await pool.query(
@@ -462,17 +464,31 @@ serve(async (req: Request) => {
         );
 
         if (existingRes.rows.length > 0) {
-          await pool.query(
-            `UPDATE public."AttendanceLog"
-             SET "checkInAt" = COALESCE($2::timestamp, "checkInAt"),
-                 "checkOutAt" = COALESCE($3::timestamp, "checkOutAt"),
-                 room = $4,
-                 "roomVerified" = $5,
-                 "minutesWorked" = $6,
-                 "updatedAt" = now()
-             WHERE id = $1`,
-            [existingRes.rows[0].id, checkInAt, checkOutAt, roomLabel, roomVerified, minutesWorked]
-          );
+          if (isAbsentOrLeave) {
+            await pool.query(
+              `UPDATE public."AttendanceLog"
+               SET "checkInAt" = NULL,
+                   "checkOutAt" = NULL,
+                   room = $2,
+                   "roomVerified" = $3,
+                   "minutesWorked" = 0,
+                   "updatedAt" = now()
+               WHERE id = $1`,
+              [existingRes.rows[0].id, roomLabel, roomVerified]
+            );
+          } else {
+            await pool.query(
+              `UPDATE public."AttendanceLog"
+               SET "checkInAt" = COALESCE($2::timestamp, "checkInAt"),
+                   "checkOutAt" = COALESCE($3::timestamp, "checkOutAt"),
+                   room = $4,
+                   "roomVerified" = $5,
+                   "minutesWorked" = $6,
+                   "updatedAt" = now()
+               WHERE id = $1`,
+              [existingRes.rows[0].id, checkInAt, checkOutAt, roomLabel, roomVerified, minutesWorked]
+            );
+          }
         } else {
           const newId = `ams_${crypto.randomUUID().replace(/-/g, "").slice(0, 21)}`;
           await pool.query(

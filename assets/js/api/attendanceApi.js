@@ -1434,11 +1434,13 @@ export const attendanceApi = {
           if (insErr) throw insErr;
         }
       } else {
+        const isNoTime = targetStatus === 'absent' || targetStatus === 'excused' || targetStatus === 'leave';
         const { error: sumErr } = await sb.from('attendance_summary').upsert(
           [{
             user_id: targetId,
             summary_date: dateStr,
-            time_in: (targetStatus === 'absent' || targetStatus === 'excused') ? null : nowIso,
+            time_in: isNoTime ? null : nowIso,
+            time_out: isNoTime ? null : undefined,
             status: targetStatus,
             minutes_late: 0,
             scan_method: 'manual'
