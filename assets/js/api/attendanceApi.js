@@ -1191,7 +1191,36 @@ export const attendanceApi = {
           ) {
             throw new Error(errMsg);
           }
-          console.warn('[AMS API] fn_start_attendance_session RPC returned error, using fallback session:', error);
+          console.warn('[AMS API] fn_start_attendance_session RPC returned error, inserting directly:', error);
+        }
+
+        // Direct table insert fallback so session exists in Supabase for mobile QR scanning
+        const directToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
+        const now = Date.now();
+        const { data: insertedSess, error: insErr } = await sb
+          .from('attendance_sessions')
+          .insert([{
+            section_id: sectionId,
+            device_id: deviceId,
+            scan_method: scanMethod,
+            session_token: directToken,
+            session_start: new Date(now).toISOString(),
+            present_cutoff: new Date(now + 20 * 60000).toISOString(),
+            session_end: new Date(now + 30 * 60000).toISOString(),
+            status: 'active',
+            teacher_lat: teacherLat,
+            teacher_lng: teacherLng
+          }])
+          .select()
+          .single();
+
+        if (!insErr && insertedSess) {
+          const res = { ...insertedSess, session_type: sessionType };
+          try {
+            if (sectionId) localStorage.setItem(`ams_active_session_${sectionId}`, JSON.stringify(res));
+            localStorage.setItem('ams_last_active_session', JSON.stringify(res));
+          } catch(e) {}
+          return res;
         }
       } catch (rpcErr) {
         if (rpcErr.message && (
@@ -1247,11 +1276,10 @@ export const attendanceApi = {
           p_actor_id: actorId
         });
         if (!error && data) {
-          try {
-            localStorage.removeItem('ams_last_active_session');
-          } catch(e) {}
+          try { localStorage.removeItem('ams_last_active_session'); } catch(e) {}
           return data;
         }
+        await sb.from('attendance_sessions').update({ status: 'closed' }).eq('id', sessionId);
       } catch (e) {
         console.warn('[AMS API] closeSession RPC warning:', e);
       }
@@ -1277,18 +1305,23 @@ export const attendanceApi = {
    */
   async rotateQrToken(sessionId) {
     const sb = getSupabase();
+    const newToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
     if (sb) {
       try {
         const { data, error } = await sb.rpc('fn_rotate_session_qr_token', {
           p_session_id: sessionId
         });
         if (!error && data) return data;
+        // Direct update fallback so phone scan-ingest validates the rotated token
+        await sb
+          .from('attendance_sessions')
+          .update({ session_token: newToken })
+          .eq('id', sessionId);
       } catch (e) {
         console.warn('[AMS API] rotateQrToken RPC warning:', e);
       }
     }
 
-    const newToken = 'bcp-qr-' + Math.random().toString(36).substring(2, 10);
     return { session_id: sessionId, session_token: newToken, qr_last_rotated_at: new Date().toISOString() };
   },
 

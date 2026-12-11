@@ -506,71 +506,17 @@ function renderTeacherTable(records) {
           <span class="text-xs tabular-nums text-[var(--text-1)]">${durationStr}</span>
         </td>
         <td style="text-align:center;">
-          <div class="inline-flex items-center gap-1.5">
-            ${isInSession ? `
-              <button class="btn-primary btn-timeout text-[11px] py-1 px-2.5 rounded"
-                data-id="${t.id || ''}"
-                data-name="${fullName}">
-                Time Out
-              </button>
-            ` : ''}
-            <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
-              data-id="${t.id || ''}" 
-              data-name="${fullName}" 
-              data-empid="${empId}" 
-              data-status="${status}">
-              Override
-            </button>
-          </div>
+          <button class="btn-secondary btn-override text-[11px] py-1 px-2.5 rounded" 
+            data-id="${t.id || ''}" 
+            data-name="${fullName}" 
+            data-empid="${empId}" 
+            data-status="${status}">
+            Override
+          </button>
         </td>
       </tr>
     `;
   }).join('');
-
-  // Attach Time-Out button handlers
-  tbody.querySelectorAll('.btn-timeout').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const targetId = btn.dataset.id;
-      const targetName = btn.dataset.name || 'Personnel';
-      const dateVal = document.getElementById('filterTeacherDate')?.value || new Date().toISOString().slice(0, 10);
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      try {
-        await attendanceApi.manualAttendanceOverride({
-          userId: targetId,
-          isTeacher: true,
-          eventType: 'time_out',
-          date: dateVal,
-          status: 'present',
-          reason: 'Manual Admin Time-Out'
-        });
-        let hrMsg = '';
-        try {
-          const sb = getSupabase();
-          const { data: hrData, error: hrErr } = await sb?.functions.invoke('hr-neon-sync', {
-            body: { action: 'push_attendance', date: dateVal, user_id: targetId }
-          });
-          if (!hrErr && hrData?.pushed_count > 0) {
-            hrMsg = ' & synced to Academic HR';
-          }
-        } catch (hrErr) {
-          console.warn('[HR Sync] Time-out push warning:', hrErr);
-        }
-        showToast({
-          title: 'Time-Out Recorded',
-          message: `${targetName} checked out${hrMsg}.`,
-          type: 'success'
-        });
-        await loadTeacherRecords();
-        await loadFacultyKpis();
-      } catch (err) {
-        console.error('[Time-Out Error]:', err);
-        showToast({ title: 'Time-Out Failed', message: err.message || 'Could not record time-out.', type: 'error' });
-        btn.disabled = false;
-        btn.textContent = 'Time Out';
-      }
-    });
-  });
 
   // Attach override button handlers
   tbody.querySelectorAll('.btn-override').forEach(btn => {
@@ -615,15 +561,14 @@ function initRealtimeSubscription() {
       const teacher = newLog.teacher || allFacultyUsers.find(u => u.id === newLog.teacher_id);
       if (teacher && activeFacultySession) {
         recordTeacherCardTap(teacher, newLog.card_uid);
-      } else {
-        showToast({
-          title: 'Faculty Tap Detected',
-          message: `Teacher check-in recorded: ${newLog.status?.toUpperCase() || 'PRESENT'} at ${new Date().toLocaleTimeString()}`,
-          type: newLog.status === 'late' ? 'warning' : 'success'
-        });
-        loadFacultyKpis();
-        loadTeacherRecords();
       }
+      showToast({
+        title: 'Faculty Scan Detected',
+        message: `${teacher ? `${teacher.first_name} ${teacher.last_name}` : 'Faculty'}: ${(newLog.event_type || 'scan').toUpperCase().replace('_', '-')} (${newLog.status?.toUpperCase() || 'PRESENT'})`,
+        type: newLog.status === 'late' ? 'warning' : 'success'
+      });
+      loadFacultyKpis();
+      loadTeacherRecords();
     }
   });
 }
@@ -877,7 +822,7 @@ function openQrSessionModal() {
   // Guard against opening a new session while one is already active
   if (activeFacultySession && activeFacultySession.status === 'active' && new Date(activeFacultySession.session_end) > new Date()) {
     if (activeFacultySession.scan_method === 'qr') {
-      // Reopen the active live QR pass view
+      // Reopen the active live QR pass view and restore QR + timers
       qrCard?.classList.add('is-active-session');
       configSec?.classList.add('hidden');
       activeSec?.classList.remove('hidden');
@@ -885,6 +830,13 @@ function openQrSessionModal() {
       const isTimeOut = activeFacultySession.session_type === 'time_out';
       if (qrTitle) qrTitle.textContent = `Faculty QR Pass — ${isTimeOut ? 'Time-Out' : 'Time-In'}`;
       if (qrTapCount) qrTapCount.textContent = `${sessionTappedTeachers.length} Scanned`;
+      generateFacultyQrCode(activeFacultySession.session_token || activeFacultySession.id);
+      if (!qrCountdownInterval) {
+        startFacultyQrRotationTimer(activeFacultySession.id);
+      }
+      if (!sessionCountdownInterval && activeFacultySession.session_end) {
+        startSessionCountdown(activeFacultySession.session_end);
+      }
       qrModal?.classList.remove('hidden');
       return;
     } else {
@@ -1369,14 +1321,18 @@ function generateFacultyQrCode(token) {
   });
 
   container.innerHTML = '';
+  container.style.background = '#ffffff';
+  container.style.padding = '14px';
+  container.style.borderRadius = '12px';
+  container.style.display = 'inline-block';
   if (window.QRCode) {
     new window.QRCode(container, {
       text: qrPayload,
-      width: 180,
-      height: 180,
+      width: 240,
+      height: 240,
       colorDark: '#000000',
       colorLight: '#ffffff',
-      correctLevel: window.QRCode.CorrectLevel.H
+      correctLevel: window.QRCode.CorrectLevel.M
     });
   }
 }
